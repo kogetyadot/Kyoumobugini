@@ -25,7 +25,7 @@ namespace Bujini
                     for (float t = 0; t < .75f; t += .05f)
                     {
                         var q = p + d * (Sim.PlayerSpeed * t);
-                        q.x = Mathf.Clamp(q.x, -s.hx + .2f, s.hx - .2f); q.y = Mathf.Clamp(q.y, -s.hy + .1f, s.hy - .2f);
+                        q.x = Mathf.Clamp(q.x, -s.hx + .2f, s.hx - .2f); q.y = Mathf.Clamp(q.y, -s.hy + .1f, s.hy - .2f); if (s.Blocked(q, .22f)) { cost += .25f; break; }
                         min = Mathf.Min(min, (a.p + v * t - q).magnitude - a.r - s.player.r);
                     }
                     if (min < margin) cost += (margin - min) * (min < .1f ? 12 : 3);

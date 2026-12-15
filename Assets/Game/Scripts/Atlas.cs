@@ -13,7 +13,7 @@ namespace Bujini
         public const int Size = 2048, PPU = 112;
         const float OL = .045f; // 線の太さ
         public static readonly Color Ink = C("2b2440"), White = Color.white, Skin = C("ffd2ae");
-        public Texture2D tex;
+        public Texture2D tex; public int Used; // 使った高さ(上限は Size)
         public readonly Dictionary<string, Spr> map = new Dictionary<string, Spr>();
         readonly Color[] px = new Color[Size * Size];
         int cx = 2, cy = 2, rowH, ox, oy, w, h;
@@ -92,7 +92,7 @@ namespace Bujini
 
         public void Build()
         {
-            Shapes(); People(); Things();
+            Shapes(); People(); Things(); Used = cy + rowH;
             for (int i = 0; i < px.Length; i++) { var c = px[i]; c.r *= c.a; c.g *= c.a; c.b *= c.a; px[i] = c; } // 乗算済みアルファ
             tex = new Texture2D(Size, Size, TextureFormat.RGBA32, true) { filterMode = FilterMode.Trilinear, wrapMode = TextureWrapMode.Clamp, name = "Atlas" };
             tex.SetPixels(px); tex.Apply(true, false);
@@ -203,6 +203,17 @@ namespace Bujini
             S("strap", -.22f, -.95f, .22f, .06f, () => { Out(Ln(0, 0, 0, -.5f, .035f), C("f3ead2"), .025f); Out(Sub(El(0, -.7f, .17f, .17f), El(0, -.7f, .1f, .1f)), White, .025f); });
             S("case", -.4f, -.12f, .4f, 1.12f, () => { Fill(Sub(Bx(0, .86f, .17f, .2f, .05f), Bx(0, .84f, .1f, .14f, .03f)), Ink); foreach (var x in new[] { -.19f, .19f }) Fill(El(x, -.02f, .07f, .07f), Ink); Out(Bx(0, .37f, .28f, .35f, .08f), C("8b7fd0")); foreach (var x in new[] { -.13f, 0, .13f }) Fill(Ln(x, .12f, x, .62f, .018f), C("6a5eb0")); Fill(Bx(.1f, .5f, .07f, .05f, .02f), Yellowish); });
             S("can", -.2f, -.24f, .2f, .24f, () => { Out(Bx(0, 0, .12f, .16f, .04f), C("e0566b"), .035f); Fill(Bx(0, 0, .12f, .05f, .01f), White); Fill(Bx(0, .13f, .09f, .018f, .01f), C("dfe4f0")); });
+            // 職場
+            S("ochair", -.5f, -.12f, .5f, 1.12f, () => { Out(U(Ln(-.3f, .0f, .3f, .0f, .035f), Ln(0, 0, 0, .3f, .045f)), C("7d86a6")); foreach (var x in new[] { -.32f, 0, .32f }) Fill(El(x, -.03f, .065f, .065f), Ink); Out(Bx(0, .78f, .3f, .28f, .12f), C("4f7fd0")); Fill(Bx(0, .8f, .2f, .17f, .08f), C("7aa5e8")); Out(Bx(0, .38f, .36f, .1f, .08f), C("4f7fd0")); });
+            S("paper", -.42f, -.34f, .42f, .34f, () => { for (int i = 0; i < 3; i++) Out(Bx(-.04f + i * .04f, -.1f + i * .08f, .28f, .14f, .02f), i == 2 ? White : C("dfe4f0"), .03f); foreach (var y in new[] { .12f, .06f, 0f }) Fill(Ln(-.16f, y, .16f, y, .012f), C("8d86a8")); Fill(El(.22f, .13f, .05f, .05f), C("ff4d5e")); });
+            S("sheet", -.2f, -.24f, .2f, .24f, () => { Out(Bx(0, 0, .13f, .17f, .015f), White, .03f); foreach (var y in new[] { .08f, .02f, -.04f }) Fill(Ln(-.07f, y, .07f, y, .01f), C("8d86a8")); });
+            // 食堂
+            Action<float> bowl = y => { Out(U(I(El(0, y + .06f, .27f, .28f), p => p.y - y - .06f), Bx(0, y - .2f, .1f, .04f, .02f)), C("e0566b")); Out(El(0, y + .07f, .28f, .1f), C("eda64e"), .03f); Fill(El(.09f, y + .08f, .07f, .035f), White); Fill(El(-.1f, y + .07f, .06f, .03f), C("62bd8c")); };
+            S("bowl", -.36f, -.32f, .36f, .26f, () => bowl(0));
+            S("tray", -.52f, -.16f, .52f, .62f, () => { Out(Bx(0, -.02f, .42f, .05f, .03f), C("a8743f")); bowl(.3f); });
+            S("naruto", -.16f, -.16f, .16f, .16f, () => { Fill(El(0, 0, .14f, .14f), C("e88aa0")); Fill(El(0, 0, .115f, .115f), White); Fill(Sub(El(.01f, 0, .07f, .07f), El(.025f, .01f, .04f, .04f)), C("ff6b8a")); });
+            S("pudding", -.5f, -.26f, .5f, .56f, () => { Out(El(0, -.1f, .42f, .11f), White); Out(Poly(-.3f, -.08f, .3f, -.08f, .2f, .32f, -.2f, .32f), C("ffd45e")); Fill(U(El(0, .31f, .21f, .07f), Poly(-.22f, .3f, .22f, .3f, .235f, .2f, .1f, .24f, .02f, .16f, -.1f, .24f, -.235f, .2f)), C("8a4a22")); Out(El(0, .42f, .06f, .06f), C("ff4d5e"), .03f); });
+            S("chef", -.58f, -.3f, .58f, 1.2f, () => { Out(Bx(0, -.12f, .34f, .14f, .08f), White); Out(El(0, .28f, .4f, .37f), Skin); Out(U(Bx(0, .66f, .3f, .14f, .03f), El(-.2f, .86f, .2f, .18f), El(.2f, .86f, .2f, .18f), El(0, .94f, .22f, .18f)), White); Fill(Bx(0, .56f, .3f, .03f, .01f), C("cfd6e4")); foreach (var s in new[] { -1, 1 }) { Fill(El(s * .13f, .28f, .035f, .05f), Ink); Fill(El(s * .24f, .18f, .06f, .04f), new Color(1, .55f, .5f, .7f)); } Fill(Ln(-.06f, .13f, .06f, .13f, .018f), Ink); });
             S("tree", -1.1f, -1f, 1.1f, 1f, () => { Fill(U(El(0, .35f, .55f, .5f), El(-.4f, -.1f, .5f, .48f), El(.4f, -.1f, .5f, .48f), El(0, -.35f, .5f, .45f)), C("3f9a76")); Fill(U(El(-.05f, .42f, .4f, .34f), El(-.42f, .02f, .34f, .3f), El(.35f, .02f, .34f, .3f)), C("62bd8c")); Fill(U(El(-.15f, .52f, .16f, .12f), El(-.5f, .1f, .12f, .09f)), C("9be0a8")); });
         }
     }

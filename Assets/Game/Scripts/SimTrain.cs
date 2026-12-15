@@ -41,6 +41,7 @@ namespace Bujini
             for (int k = 0; k < 8; k++)
             {
                 var p = new Vector2(R(-hx + .4f, hx - .4f), R(-hy + .2f, hy - .2f)); float d = (p - player.p).magnitude * .7f;
+                if (Blocked(p, .4f)) continue;
                 foreach (var a in actors) if (a != player) d = Mathf.Min(d, (a.p - p).magnitude);
                 if (d > bd) { bd = d; best = p; }
             }
@@ -101,7 +102,7 @@ namespace Bujini
         void Arm(Actor a, Vector2 dir, float cone, float speed, float t)
         {
             a.st = St.Tele; a.t = t; a.baseDir = a.aim = dir; a.cone = cone; a.speed = speed; a.age = 1; a.rot = 0;
-            a.scored = a.owned = false; a.minGap = 99; a.chain = null; a.prey = null; a.hits = 0; a.hold = 0;
+            a.scored = a.owned = false; a.minGap = 99; a.chain = null; a.prey = null; a.hits = 0; a.hold = 0; a.hasGoal = false;
         }
 
         void Alight()

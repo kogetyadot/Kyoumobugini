@@ -29,6 +29,7 @@ public static class Builder
     public static void Web()
     {
         Setup();
+        var at = new Bujini.Atlas(); at.Build(); Debug.Log($"Atlas: {at.Used}/{Bujini.Atlas.Size}");
         Debug.Log("Balance:\n" + Balance.Run());
         var r = BuildPipeline.BuildPlayer(new[] { Scene }, "Build/Web", BuildTarget.WebGL, BuildOptions.None);
         Debug.Log($"Web build: {r.summary.result} {r.summary.totalSize / 1048576f:0.0}MB {r.summary.totalTime}");

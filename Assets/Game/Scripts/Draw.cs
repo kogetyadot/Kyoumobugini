@@ -117,8 +117,10 @@ namespace Bujini
         const int Size = 3072, Cell = 144; const float Em = 99;
         public readonly Texture2D tex;
         readonly Dictionary<char, G> map = new Dictionary<char, G>();
-        readonly byte[] buf = new byte[Cell * Cell * 4], full = new byte[Size * Size * 2];
+        readonly byte[] buf = new byte[Cell * Cell * 4 * 9], full = new byte[Size * Size * 2]; public int Count => next;
         int next; bool dirty;
+        // タイトルの文字は通常の3倍の大きさで別に作る。私用領域の文字番号 Big+順番 で呼び出す
+        public const string Title = "今日も無事に。"; public const char Big = (char)0xE000; const int X3 = 3, Rows = Size / Cell - X3; // 下から Rows 行が通常の文字
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern float BujiniGlyph(int code, int cell, float em, byte[] dst);
 #else
@@ -131,15 +133,15 @@ namespace Bujini
         {
             if (map.TryGetValue(c, out var g)) return g;
             int per = Size / Cell, x = next % per * Cell, y = next / per * Cell;
-            if (y + Cell > Size) return map['?'];
-            next++;
-            float adv = Raster(c);
-            for (int j = 0; j < Cell; j++) for (int i = 0; i < Cell; i++) { int f = ((y + j) * Size + x + i) * 2, q = (j * Cell + i) * 4; full[f] = buf[q]; full[f + 1] = buf[q + 1]; }
+            bool big = c >= Big && c < Big + Title.Length; int cell = big ? Cell * X3 : Cell;
+            if (big) { x = (c - Big) * cell; y = Rows * Cell; } else if (y + Cell > Rows * Cell) return map['?']; else next++;
+            float adv = Raster(big ? Title[c - Big] : c, cell, big ? Em * X3 : Em);
+            for (int j = 0; j < cell; j++) for (int i = 0; i < cell; i++) { int f = ((y + j) * Size + x + i) * 2, q = (j * cell + i) * 4; full[f] = buf[q]; full[f + 1] = buf[q + 1]; }
             float e = (Cell / 2 - 1) / Em;
-            g = new G { adv = adv, s = new Spr { uv0 = new Vector2(x + 1, y + 1) / Size, uv1 = new Vector2(x + Cell - 1, y + Cell - 1) / Size, min = new Vector2(-e, -e), max = new Vector2(e, e) } };
+            g = new G { adv = adv, s = new Spr { uv0 = new Vector2(x + 1, y + 1) / Size, uv1 = new Vector2(x + cell - 1, y + cell - 1) / Size, min = new Vector2(-e, -e), max = new Vector2(e, e) } };
             map[c] = g; dirty = true; return g;
         }
-        float Raster(char c)
+        float Raster(char c, int Cell, float Em)
         {
 #if UNITY_WEBGL && !UNITY_EDITOR
             return BujiniGlyph(c, Cell, Em, buf);

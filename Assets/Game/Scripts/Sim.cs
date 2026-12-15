@@ -4,9 +4,9 @@ using UnityEngine;
 
 namespace Bujini
 {
-    public enum Kind { Player, Walker, Student, Bike, Dog, Owner, Big, Crowd, Pack, Cone, Bin, Cart, Orange, BikeBody, Case }
+    public enum Kind { Player, Walker, Student, Bike, Dog, Owner, Big, Crowd, Pack, Chair, Boss, Tray, Cone, Bin, Cart, Orange, BikeBody, Case, ChairBody, Paper, Bowl, Desk }
     public enum St { Idle, Walk, Tele, Dash, Stumble, Fly, Down }
-    public enum Ev { Warn, Dash, NearMiss, Stumble, Impact, ChainEnd, PlayerHit, PlayerUp, Slip, Burst, FinaleSign, Wave, Land, End, Lurch, LurchGo, WindUp, Swing, Doors, Wall }
+    public enum Ev { Warn, Dash, NearMiss, Stumble, Impact, ChainEnd, PlayerHit, PlayerUp, Slip, Burst, FinaleSign, Wave, Land, End, Lurch, LurchGo, WindUp, Swing, Doors, Wall, Bounce, Throw, Papers, Poof, Queue, Pudding, Spill }
 
     /// <summary>ひと続きの玉突き事故。byPlayer なら得点になる。</summary>
     public class Chain
@@ -27,9 +27,11 @@ namespace Bujini
         public bool owned, scored, dead;
         // 満員電車用: cone=狙いの許容角 wind/swing=リュック hold=踏ん張り enter/leave=乗降中 seat=座席の客
         public float cone, wind, swing, hold, think; public Vector2 baseDir; public bool enter, leave, seat;
+        // 職場・食堂用: bounce=残りの跳ね返り bank=狙う壁 line=行列の番号(1から) goal=走って止まる場所
+        public int bounce, bank, line; public Vector2 goal; public bool hasGoal;
         public Chain chain;
         public Actor link, prey;
-        public bool Human => kind <= Kind.Pack && kind != Kind.Dog;
+        public bool Human => kind < Kind.Cone && kind != Kind.Dog;
         public bool Prop => kind >= Kind.Cone;
         public bool Charging => st == St.Dash || st == St.Stumble;
     }
@@ -74,6 +76,8 @@ namespace Bujini
             player = Add(Kind.Player, new Vector2(0, -0.6f), PlayerR, 1f);
             player.st = St.Walk; this.stage = stage;
             if (stage == 1) { InitTrain(); return; }
+            if (stage == 2) { InitOffice(); return; }
+            if (stage == 3) { InitLunch(); return; }
             // 連鎖の素になる物を、主人公の初期位置を避けて置く
             Vector2[] spots = { new Vector2(-4.4f, 2.9f), new Vector2(4.1f, 3.1f), new Vector2(-3.9f, -3.2f), new Vector2(4.5f, -2.7f), new Vector2(0.3f, 3.7f), new Vector2(0.5f, -4.0f) };
             int cart = rng.Next(4);
@@ -163,6 +167,8 @@ namespace Bujini
         void Director(float dt)
         {
             if (stage == 1) { TrainDirector(dt); return; }
+            if (stage == 2) { OfficeDirector(dt); return; }
+            if (stage == 3) { LunchDirector(dt); return; }
             int walkers = 0;
             foreach (var a in actors) if (a.kind == Kind.Walker) walkers++;
             if (walkers < 28 && rng.NextDouble() < dt * 5) SpawnWalker(false);
@@ -196,6 +202,7 @@ namespace Bujini
 
             StepPlayer(dt, input);
             for (int i = 0; i < actors.Count; i++) if (actors[i] != player) StepActor(actors[i], dt);
+            if (stage == 3) StepPuddles(dt);
             Collide();
             NearMissCheck();
 
@@ -224,13 +231,14 @@ namespace Bujini
             else
             {
                 input = Vector2.ClampMagnitude(input, 1);
-                a.v = Vector2.MoveTowards(a.v, input * PlayerSpeed, PlayerAccel * dt);
+                a.v = Vector2.MoveTowards(a.v, input * PlayerSpeed, (stage == 3 && OnPuddle(a.p) ? 8 : PlayerAccel) * dt); // 汁の上では踏ん張れない
                 a.p += a.v * dt;
                 if (input.sqrMagnitude > .02f) { a.aim = input.normalized; if (Mathf.Abs(input.x) > .1f) a.face = input.x > 0 ? 1 : -1; }
                 a.phase += a.v.magnitude * dt * 3.4f;
             }
             a.p.x = Mathf.Clamp(a.p.x, -hx + .2f, hx - .2f);
             a.p.y = Mathf.Clamp(a.p.y, -hy + .1f, hy - .2f);
+            if (stage == 2 && a.z < .75f) Solid(ref a.p, a.r * .85f, true, out _);
         }
 
         void Ballistic(Actor a, float dt)
@@ -264,6 +272,7 @@ namespace Bujini
                 case St.Walk:
                     {
                         if (stage == 1) { TrainWalk(a, dt); break; }
+                        if (stage >= 2) { RoomWalk(a, dt); break; }
                         float w = a.kind == Kind.Walker ? Mathf.Sin(a.age * 1.1f + a.seed) * .35f : 0;
                         a.v = Vector2.MoveTowards(a.v, (a.aim + new Vector2(-a.aim.y, a.aim.x) * w).normalized * a.speed, 8 * dt);
                         a.p += a.v * dt;
@@ -275,8 +284,10 @@ namespace Bujini
                     if (a.kind == Kind.Owner) { Leash(a, dt); break; }
                     a.t -= dt;
                     // 直前まで狙い続け、最後の0.24秒は向きを固定する(ここが避けどき)
-                    if (a.t > .24f) { var to = (player.p + player.v * .10f - a.p).normalized; a.aim = a.cone > 0 ? Turn(a.baseDir, to, a.cone) : to; }
+                    if (a.kind == Kind.Chair) { if (a.t > .24f) a.aim = ChairAim(a, a.bank); }
+                    else if (a.t > .24f) { var to = (player.p + player.v * .10f - a.p).normalized; a.aim = a.cone > 0 ? Turn(a.baseDir, to, a.cone) : to; }
                     a.v = Vector2.zero;
+                    if (a.t <= 0 && a.kind == Kind.Boss) { Throw(a); break; }
                     if (a.t <= 0) { a.st = St.Dash; a.v = a.aim * a.speed; a.squash = -.4f; Emit(Ev.Dash, a.p, a); if (a.link != null) { a.link.st = St.Dash; a.link.v = a.v; } }
                     break;
                 case St.Dash:
@@ -289,6 +300,7 @@ namespace Bujini
                     a.v = Vector2.MoveTowards(a.v, a.aim * a.speed, 30 * dt);
                     if (a.kind == Kind.Dog) a.p += new Vector2(-a.aim.y, a.aim.x) * (Mathf.Cos(a.age * 8f) * 2.6f * dt);
                     a.p += a.v * dt;
+                    if (a.hasGoal && Vector2.Dot(a.goal - a.p, a.aim) < .2f) { a.hasGoal = false; a.st = St.Walk; a.v *= .3f; a.scored = true; a.cone = 0; a.think = R(.5f, 2f); a.home = a.p; }
                     break;
                 case St.Stumble:
                     a.t -= dt; a.veer += dt;
@@ -304,13 +316,16 @@ namespace Bujini
                     if (a.t <= 0)
                     {
                         a.rot = 0; a.chain = null; a.squash = -.4f; a.prey = null;
-                        a.st = St.Walk; a.speed = a.kind == Kind.Walker ? R(1.2f, 1.9f) : 3.4f; a.owned = false; a.scored = true; a.leave = false; a.cone = 0; if (stage == 1) { a.think = a.kind == Kind.Pack ? 2 : .4f; a.home = a.p; a.hold = 0; }
+                        a.st = St.Walk; a.speed = a.kind == Kind.Walker ? R(1.2f, 1.9f) : 3.4f; a.owned = false; a.scored = true; a.leave = false; a.cone = 0; a.hasGoal = false; if (stage >= 1) { a.think = a.kind == Kind.Pack ? 2 : .4f; a.home = a.p; a.hold = 0; a.enter = false; if (a.kind == Kind.Boss && finale) Leave(a); }
                         a.aim = Mathf.Abs(a.p.x) / HX > Mathf.Abs(a.p.y) / HY ? new Vector2(a.p.x > 0 ? 1 : -1, 0) : new Vector2(0, a.p.y > 0 ? 1 : -1);
                     }
                     break;
             }
             if (a.Human || a.kind == Kind.Dog) { a.phase += a.v.magnitude * dt * 3.2f; if (a.st != St.Fly && Mathf.Abs(a.v.x) > .4f) a.face = a.v.x > 0 ? 1 : -1; else if (a.st == St.Tele) a.face = a.aim.x > 0 ? 1 : -1; }
             if (stage == 1) { TrainWalls(a); return; }
+            if (stage == 2) { OfficeWalls(a); return; }
+            if (a.kind == Kind.Bowl && a.z <= 0) { a.dead = true; Spill(a.p, a.owned || a.chain != null && a.chain.byPlayer); return; }
+            if (stage == 3) { LunchWalls(a); return; }
             if (Mathf.Abs(a.p.x) > FarX + 1.2f || Mathf.Abs(a.p.y) > FarY + 1.2f) a.dead = true;
         }
 
@@ -337,7 +352,7 @@ namespace Bujini
             Actor best = null; float bs = 1e9f;
             foreach (var o in actors)
             {
-                if (o == a || o == player || o == a.link || o.kind == Kind.Orange || o.st == St.Fly || o.st == St.Down) continue;
+                if (o == a || o == player || o == a.link || o.kind == Kind.Orange || o.enter || o.st == St.Fly || o.st == St.Down) continue;
                 var d = o.p - a.p; float L = d.magnitude;
                 if (L < .5f || L > 7f) continue;
                 if (Mathf.Abs(o.p.x) > HX + 1.5f || Mathf.Abs(o.p.y) > HY + 1f) continue;
@@ -365,6 +380,19 @@ namespace Bujini
                 var b = Add(Kind.BikeBody, a.p, .4f, 1.5f); b.chain = a.chain; b.owned = a.owned;
                 b.st = St.Fly; b.v = v * .7f + new Vector2(-v.y, v.x) * .25f; b.vz = up * .8f; b.spin = -a.spin * .8f; b.z = .01f;
             }
+            if (a.kind == Kind.Chair)
+            {   // 椅子から投げ出される
+                a.kind = Kind.Walker; a.r = .3f; a.mass = 1; a.think = 0;
+                var b = Add(Kind.ChairBody, a.p, .33f, .8f); b.chain = a.chain; b.owned = a.owned;
+                b.st = St.Fly; b.v = new Vector2(-v.y, v.x) * .5f - v * .2f; b.vz = up * .7f; b.spin = -a.spin * .7f; b.z = .01f;
+            }
+            if (a.kind == Kind.Tray)
+            {   // どんぶりが飛ぶ。落ちた所に汁がこぼれる
+                a.kind = Kind.Walker; a.think = 0;
+                var b = Add(Kind.Bowl, a.p + v.normalized * .3f, .2f, .5f); b.chain = a.chain; b.owned = a.owned;
+                b.st = St.Fly; b.v = v * .6f; b.vz = 6; b.z = .95f; b.spin = a.spin * .5f;
+            }
+            if (a.kind == Kind.Paper) { a.dead = true; Emit(Ev.Papers, a.p, a); }
             if (a.kind == Kind.Cart && a.hits++ == 0)
             {
                 Emit(Ev.Burst, a.p, a);
@@ -443,7 +471,7 @@ namespace Bujini
             if (h.st != St.Fly)
             {
                 h.hits++;
-                bool heavy = h.kind == Kind.Big || (h.kind == Kind.Bike && h.hits < 3) || (h.kind == Kind.Case && h.hits < 4) || (h.kind == Kind.Crowd && h.st == St.Dash && h.hits < 3) || (o.Prop && o.mass < 1f);
+                bool heavy = h.kind == Kind.Big || (h.kind == Kind.Bike && h.hits < 3) || (h.kind == Kind.Case && h.hits < 4) || (h.kind == Kind.Chair && h.hits < 3) || (h.kind == Kind.Crowd && h.st == St.Dash && h.hits < 3) || (o.Prop && o.mass < 1f);
                 if (heavy && h.hits < 9) { h.v *= .9f; h.squash = .3f; }
                 else Launch(h, h.v * .5f - n * 1.2f, 5f);
             }
@@ -457,7 +485,7 @@ namespace Bujini
             c.n++; c.last = time; c.pos = o.p;
             if (!c.byPlayer) return;
             victims++; maxChain = Mathf.Max(maxChain, c.n);
-            int pts = (o.Prop ? 20 : 40) * Mathf.Min(c.n, 12) * Mult;
+            int pts = (o.Prop ? 20 : o.kind == Kind.Boss ? 120 : 40) * Mathf.Min(c.n, 12) * Mult;
             score += pts; chainPts += pts; c.score += pts;
             if (combo > 0) comboT = Mathf.Max(comboT, 2.2f);
         }
@@ -479,9 +507,12 @@ namespace Bujini
                 return;
             }
             if (b.kind == Kind.Orange) { if (b.st == St.Idle) { b.st = St.Fly; b.v = n * 5f; b.vz = 2; b.z = .01f; b.owned = true; b.chain = null; } return; } // 蹴れる
-            if (b.st == St.Walk || (b.st == St.Idle && !b.Prop)) { float k = stage == 1 ? .88f : .6f; b.p += n * depth * k; player.p -= n * depth * (1 - k); }
+            if (b.st == St.Walk || (b.st == St.Idle && !b.Prop)) { float k = Yield(b); b.p += n * depth * k; player.p -= n * depth * (1 - k); }
             else if (b.st == St.Idle) { player.p -= n * depth; }
         }
+
+        // 人を押しのける割合。行列は押してもほとんど動かない
+        float Yield(Actor b) => b.line > 0 ? .25f : stage >= 1 ? .88f : .6f;
 
         void NearMissCheck()
         {

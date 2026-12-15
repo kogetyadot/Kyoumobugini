@@ -14,13 +14,13 @@ namespace Bujini
         readonly AudioSource[] music = new AudioSource[3]; readonly float[] vol = new float[3];
         readonly System.Random rng = new System.Random(7);
         public bool muted;
-        public float pitch = 1, duck; readonly AudioClip[,] tunes = new AudioClip[2, 3]; readonly AudioSource amb; int tune = -1;
+        public float pitch = 1, duck; readonly AudioClip[,] tunes = new AudioClip[4, 3]; readonly AudioSource amb; int tune = -1;
 
         public Sfx(GameObject host)
         {
             for (int i = 0; i < pool.Length; i++) { pool[i] = host.AddComponent<AudioSource>(); pool[i].playOnAwake = false; }
             Effects();
-            for (int i = 0; i < 3; i++) { music[i] = host.AddComponent<AudioSource>(); music[i].loop = true; music[i].volume = 0; for (int t = 0; t < 2; t++) tunes[t, i] = Music(i, t); }
+            for (int i = 0; i < 3; i++) { music[i] = host.AddComponent<AudioSource>(); music[i].loop = true; music[i].volume = 0; for (int t = 0; t < 4; t++) tunes[t, i] = Music(i, t); }
             amb = host.AddComponent<AudioSource>(); amb.loop = true; amb.volume = 0; amb.clip = clips["rail"];
             SetMuted(PlayerPrefs.GetInt("mute", 0) == 1);
         }
@@ -110,6 +110,8 @@ namespace Bujini
             float[] chime = { 659.3f, 523.3f, 587.3f, 392f, 392f, 587.3f, 659.3f, 523.3f }; // 学校のチャイム(ウェストミンスターの鐘・公有)
             Make("chime", 4.2f, t => { float s = 0; for (int k = 0; k < 8; k++) { float q = t - k * .42f - (k > 3 ? .25f : 0); if (q > 0) s += (Sin(chime[k] * q) + .35f * Sin(chime[k] * 2.76f * q) * Mathf.Exp(-q * 5) + .3f * Sin(chime[k] * 2 * q)) * Env(q, .004f, .4f); } return s; }, .6f);
             Make("fan", 1.1f, t => { float s = 0; float[] f = { 523, 659, 784, 1047 }; for (int k = 0; k < 4; k++) { float q = t - k * .09f; if (q > 0) { float ph = f[k] * q; s += (2 * (ph - Mathf.Floor(ph)) - 1) * .3f * Env(q, .01f, k == 3 ? .3f : .1f) + Sin(ph) * .6f * Env(q, .01f, .25f); } } return s; }, .5f);
+            lp = 0; Make("roll", .8f, t => { lp += (N() - lp) * .25f; return lp * (.5f + .5f * Mathf.Abs(Sin(17 * t))) * Mathf.Clamp01(t * 8) * Mathf.Clamp01((.8f - t) * 4); }, .5f); // 椅子のキャスター
+            lp = 0; Make("splash", .5f, t => { lp += (N() - lp) * (.1f + .5f * Mathf.Exp(-t * 9)); float s = lp * Env(t, .004f, .11f) * 1.4f; foreach (float k in new[] { .1f, .19f, .27f }) { float q = t - k; if (q > 0) s += Sin((500 + 1400 * q) * q) * Env(q, .002f, .03f) * .4f; } return s; }, .75f);
             Make("tick", .08f, t => Sin(1250 * t) * Env(t, .001f, .014f), .5f);
             p1 = 0; Make("stamp", .35f, t => { p1 += (70 + 120 * Mathf.Exp(-t * 40)) / SR; return Sin(p1) * Env(t, .001f, .07f) + N() * .4f * Env(t, .001f, .015f); }, .95f);
         }
@@ -145,6 +147,20 @@ namespace Bujini
                 mel = new[] {
                     69,69,0,72,0,71,69,0,  76,0,74,72,71,0,69,0,  77,77,0,76,0,72,69,0,  71,0,68,0,71,74,76,0,
                     81,0,80,81,0,76,72,0,  77,0,76,77,81,0,77,0,  76,74,71,0,68,71,74,0,  69,0,76,0,69,0,0,0 };
+            }
+            if (tune == 2)
+            {   // 職場: 同じ音型を淡々と繰り返す、事務的な曲
+                ch = new[] { new[] { 50, 53, 57 }, new[] { 50, 53, 57 }, new[] { 46, 50, 53 }, new[] { 45, 49, 55 }, new[] { 50, 53, 57 }, new[] { 43, 46, 50 }, new[] { 45, 49, 55 }, new[] { 50, 53, 57 } };
+                mel = new[] {
+                    74,0,74,77,0,74,0,69,  74,0,77,0,81,0,77,74,  70,0,74,0,77,74,0,70,  73,0,76,0,79,76,73,0,
+                    74,0,74,77,0,81,0,77,  79,77,74,0,70,0,74,0,  73,76,79,0,76,0,73,0,  74,0,69,0,74,0,0,0 };
+            }
+            if (tune == 3)
+            {   // 昼休み: のんびり始まるが、だんだん前のめりになる曲
+                ch = new[] { new[] { 41, 45, 48 }, new[] { 50, 53, 57 }, new[] { 43, 46, 50 }, new[] { 48, 52, 58 }, new[] { 41, 45, 48 }, new[] { 50, 54, 60 }, new[] { 43, 46, 50 }, new[] { 41, 45, 48 } };
+                mel = new[] {
+                    77,0,0,81,0,77,72,0,  74,0,77,0,74,72,69,0,  70,0,74,0,79,0,77,74,  76,0,72,0,70,0,67,0,
+                    77,0,81,0,84,0,81,77,  78,0,74,0,81,78,74,0,  79,77,74,70,72,0,76,0,  77,0,72,0,77,0,0,0 };
             }
             for (int b = 0; b < bars; b++)
             {

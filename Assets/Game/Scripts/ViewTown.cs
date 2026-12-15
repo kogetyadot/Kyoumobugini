@@ -69,8 +69,8 @@ namespace Bujini
                 for (int q = 0; q < 3; q++) b.Round(x - 1.7f + q * 1.7f, y + 2.9f, 1f, 1.1f, .08f, (i + q) % 3 == 0 ? C("ffe9a8") : C("5a5a86"));
             }
             foreach (int s in new[] { -1, 1 }) { b.D("soft", s * 4.6f, -5.2f, 9, 6, A(C("ffdf8a"), .45f)); b.Rect(s * 4.6f, -6.4f, .16f, 2.6f, Ink); b.D("dot", s * 4.6f, -5.1f, .75f, .75f, Ink); b.D("dot", s * 4.6f, -5.1f, .58f, .58f, C("fff3c0")); Tree(b, s * 7.4f, -7.6f, .7f); Tree(b, s * 2.2f, -8.6f, .6f); }
-            // 手前: 川沿いの道
-            b.Rect(0, -16.6f, 80, 8, Ink); b.Rect(0, -16.7f, 80, 8, C("3f5a8c")); for (int i = 0; i < 22; i++) b.Rect(-20 + i * 5.3f % 40, -13.2f - i % 4 * .75f, 1.1f + i % 3 * .5f, .08f, A(C("bcd6ff"), .3f)); for (int i = -16; i <= 16; i++) { b.Rect(i * 1.3f, -12.2f, .12f, .9f, Ink); } b.Rect(0, -11.85f, 80, .14f, Ink); b.Rect(0, -12.3f, 80, .1f, Ink);
+            // 手前: 歩道(人が通るので、歩けない物は置かない)
+            foreach (int s in new[] { -1, 1 }) Tree(b, s * 5.2f, -13.6f, .8f); b.Text("安全第一", 0, -13.2f, 1.1f, A(line, .3f), Clear0); for (int i = -14; i <= 14; i++) b.Rect(i * 1.5f, -17, .05f, 5, A(Ink, .25f));
             foreach (var q in new[] { new Vector3(-4.2f, -8.4f, 1.1f), new Vector3(4.6f, -10.1f, 1.3f), new Vector3(.3f, -10.6f, .8f) }) b.D("dot", q.x, q.y, q.z * 1.6f, q.z * .7f, A(C("8fb4e8"), .3f));
             b.End();
         }

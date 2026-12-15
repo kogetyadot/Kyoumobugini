@@ -11,13 +11,13 @@ namespace Bujini
         public int Best { get => PlayerPrefs.GetInt("best_" + key, 0); set { PlayerPrefs.SetInt("best_" + key, value); PlayerPrefs.Save(); } }
 
         public static readonly StageInfo[] All = {
-            new StageInfo { key = "commute", name = "朝の通勤", hint = "引きつけて、かわす。", weather = "くもりのち人", place = "交差点", doneBig = "駅に到着!", doneSub = "間に合った、はず。", ending = "駅には間に合った。今日も無事だ。", ranks = new[] { 9000, 25000, 50000, 90000 } },
-            new StageInfo { key = "train", name = "満員電車", hint = "赤い人が、滑ってくる。", weather = "晴れときどき急停車", place = "車両", doneBig = "終点!", doneSub = "降りた。正確には、押し出された。", ending = "会社の駅で降りられた。今日も無事だ。", ranks = new[] { 9000, 25000, 50000, 90000 } },
-            new StageInfo { key = "office", name = "職場", hint = "椅子は、跳ね返る。", weather = "書類ときどき椅子", place = "職場", doneBig = "昼休み!", doneSub = "仕事は減っていない。", ending = "席には一度も座れなかった。今日も無事だ。", calm = "みんな、仕事熱心だ。", ranks = new[] { 8000, 21000, 42000, 75000 } },
-            new StageInfo { key = "lunch", name = "昼休み", hint = "こぼれた汁は、味方。", weather = "行列のちプリン", place = "食堂", doneBig = "完食!", doneSub = "何を食べたかは、覚えていない。", ending = "プリンは誰かが食べた。今日も無事だ。", calm = "みんな、お腹が空いていた。", ranks = new[] { 5000, 13000, 26000, 48000 } },
-            new StageInfo { key = "market", name = "スーパー", hint = "半額になったら、逃げろ。", weather = "特売のち争奪", place = "スーパー", doneBig = "閉店!", doneSub = "買い物は忘れた。", ending = "誰にも買われなかった。今日も無事だ。", calm = "みんな、目が本気だった。", ranks = new[] { 5500, 14000, 28000, 50000 } },
-            new StageInfo { key = "storm", name = "帰宅", hint = "風と、千鳥足を読む。", weather = "傘ときどき看板", place = "夜道", doneBig = "家が見えた!", doneSub = "傘は三本、拾った。", ending = "家には着いた。今日も無事だ。", calm = "みんな、風のせいにした。", ranks = new[] { 5000, 13000, 26000, 48000 } },
-            new StageInfo { key = "home", name = "自宅", hint = "赤い円に、降ってくる。", weather = "親戚のち全員集合", place = "居間", doneBig = "おやすみ!", doneSub = "布団に、たどり着いた。", ending = "家がいちばん危ない。今日も無事だった。", calm = "みんな、自分の家のようだ。", ranks = new[] { 9000, 24000, 48000, 85000 } } };
+            new StageInfo { key = "commute", name = "朝の通勤", hint = "引きつけて、かわす。", weather = "くもりのち人", place = "交差点", doneBig = "駅に到着!", doneSub = "間に合ったはず。", ending = "電車に間に合った。今日も無事だ。", ranks = new[] { 9000, 25000, 50000, 90000 } },
+            new StageInfo { key = "train", name = "満員電車", hint = "赤い人が、滑ってくる。", weather = "晴れときどき急停車", place = "車両", doneBig = "終点!", doneSub = "降りた。正確には押し出された。", ending = "会社の駅で降りられた。今日も無事だ。", ranks = new[] { 9000, 25000, 50000, 90000 } },
+            new StageInfo { key = "office", name = "職場", hint = "椅子が、壁で跳ね返る。", weather = "書類ときどき椅子", place = "職場", doneBig = "昼休み!", doneSub = "仕事は減っていない。", ending = "席には一度も座れなかった。今日も無事だ。", calm = "みんな、仕事熱心だ。", ranks = new[] { 8000, 21000, 42000, 75000 } },
+            new StageInfo { key = "lunch", name = "昼休み", hint = "こぼれた汁で、走る人が滑る。", weather = "行列のちプリン", place = "食堂", doneBig = "完食!", doneSub = "何を食べたかは覚えていない。", ending = "プリンは誰かが食べた。今日も無事だ。", calm = "みんな、お腹が空いていた。", ranks = new[] { 5000, 13000, 26000, 48000 } },
+            new StageInfo { key = "market", name = "スーパー", hint = "半額になると、客が飛びつく。", weather = "特売のち争奪", place = "スーパー", doneBig = "閉店!", doneSub = "買い物は忘れた。", ending = "誰にも買われなかった。今日も無事だ。", calm = "みんな、目が本気だった。", ranks = new[] { 5500, 14000, 28000, 50000 } },
+            new StageInfo { key = "storm", name = "帰宅", hint = "傘も酔っ払いも、曲がってくる。", weather = "傘ときどき看板", place = "夜道", doneBig = "家が見えた!", doneSub = "傘を三本拾った。", ending = "家には着いた。今日も無事だ。", calm = "みんな、風のせいにした。", ranks = new[] { 5000, 13000, 26000, 48000 } },
+            new StageInfo { key = "home", name = "自宅", hint = "赤い円に、子どもが降ってくる。", weather = "親戚のち全員集合", place = "居間", doneBig = "おやすみ!", doneSub = "布団にたどり着いた。", ending = "家がいちばん危ない。今日も無事だった。", calm = "みんな、自分の家のようにくつろぐ。", ranks = new[] { 9000, 24000, 48000, 85000 } } };
 
         static readonly string[] RankName = { "無事?", "ほぼ無事", "無事", "大変無事", "無敵" };
         /// <summary>一日の総合評価。各ステージの基準点の合計と比べる。</summary>
@@ -50,8 +50,8 @@ namespace Bujini
                 Kind top = Kind.Student; int m = 0; foreach (var q in c) if (q.Value > m) { m = q.Value; top = q.Key; }
                 d.Add(m > 1 ? $"{Who(top)}に{m}回はねられた。受け身は上達した。" : $"{Who(top)}にはねられた。謝ったのは私だ。");
             }
-            d.Add(s.maxChain >= 6 ? $"よけたら後ろで{s.maxChain}連鎖した。私は関係ない。" : s.nearMisses > 0 ? $"{s.nearMisses}回もすれ違った。誰も謝らない。" : "誰ともすれ違わなかった。それも人生。");
-            d.Add(s.papers >= 3 ? $"紙一重が{s.papers}回。寿命は縮んだ。" : s.victims >= 20 ? $"この{place}だけで{s.victims}転倒。平日だ。" : calm);
+            d.Add(s.maxChain >= 6 ? $"かわしたら後ろで{s.maxChain}連鎖した。私は関係ない。" : s.nearMisses > 0 ? $"ニアミスが{s.nearMisses}回。誰も謝らない。" : "ニアミスは0回。それも人生。");
+            d.Add(s.papers >= 3 ? $"紙一重が{s.papers}回。寿命は縮んだ。" : s.victims >= 20 ? $"この{place}だけで転倒{s.victims}件。平日だ。" : calm);
             d.Add(ending); return d;
         }
     }

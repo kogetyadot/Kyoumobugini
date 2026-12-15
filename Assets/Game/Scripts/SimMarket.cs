@@ -45,9 +45,10 @@ namespace Bujini
             }
         }
 
+        /// <summary>通路の中で主人公のいる高さへ走る。壁際に張り付いていても当たる。</summary>
         void Trolley(float y, int s)
         {
-            var a = Add(Kind.Trolley, new Vector2(-s * 7.3f, y + R(-.35f, .35f)), .42f, 2.8f);
+            var a = Add(Kind.Trolley, new Vector2(-s * 7.3f, y + Mathf.Clamp(player.p.y - y + R(-.3f, .3f), -.62f, .62f)), .42f, 2.8f);
             Arm(a, new Vector2(s, 0), .01f, R(6.8f, 7.8f), 1.05f); a.age = 0; a.goal = a.p + a.aim * 14.6f; Emit(Ev.Warn, a.p, a);
         }
 
@@ -69,7 +70,7 @@ namespace Bujini
             Trace(a.p, to / Mathf.Max(L, .01f), .2f, L, 0, trace); bool clear = (trace[trace.Count - 1] - player.p).magnitude < .4f;
             if (up && invuln < .5f && clear && L < 2.3f && L > .9f && lungeCd <= 0)
             {
-                lungeCd = finale ? .32f : .5f; Arm(a, to / L, 35, 8.2f, .52f); a.lunge = true; Emit(Ev.Lunge, a.p, a); return;
+                lungeCd = finale ? .32f : .5f; Arm(a, to / L, 75, 8.8f, .52f); a.lunge = true; Emit(Ev.Lunge, a.p, a); return;
             }
             var goal = player.p;
             if (!clear)

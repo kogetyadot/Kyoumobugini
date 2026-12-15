@@ -298,9 +298,9 @@ namespace Bujini
                 case St.Tele:
                     if (a.kind == Kind.Owner) { Leash(a, dt); break; }
                     a.t -= dt;
-                    // 直前まで狙い続け、最後の0.24秒は向きを固定する(ここが避けどき)
+                    // 直前まで狙い続け、最後の0.24秒は向きを固定する(ここが避けどき)。飛びつく客は走る先を読むので、直前に向きを変えた人だけがかわせる
                     if (a.kind == Kind.Chair) { if (a.t > .24f) a.aim = ChairAim(a, a.bank); }
-                    else if (a.t > .24f) { var to = (player.p + player.v * .10f - a.p).normalized; a.aim = a.cone > 0 ? Turn(a.baseDir, to, a.cone) : to; }
+                    else if (a.t > .24f) { var to = (player.p + player.v * (a.lunge ? .24f + (player.p - a.p).magnitude / a.speed : .10f) - a.p).normalized; a.aim = a.cone > 0 ? Turn(a.baseDir, to, a.cone) : to; }
                     a.v = Vector2.zero;
                     if (a.t <= 0 && a.kind == Kind.Boss) { Throw(a); break; }
                     if (a.t <= 0) { a.st = St.Dash; a.v = a.aim * a.speed; a.squash = -.4f; a.dist = 0; if (a.lunge) { a.goal = a.p + a.aim * 3.2f; a.hasGoal = true; } Emit(Ev.Dash, a.p, a); if (a.link != null) { a.link.st = St.Dash; a.link.v = a.v; } }

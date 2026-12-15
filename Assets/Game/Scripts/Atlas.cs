@@ -108,7 +108,7 @@ namespace Bujini
                     { float a = Mathf.Clamp01(1 - new Vector2(x - w / 2f, y - h / 2f).magnitude / (w / 2f)); px[(oy + y) * Size + ox + x] = new Color(1, 1, 1, a * a * (3 - 2 * a)); }
             });
             S("ring", -1f, -1f, 1f, 1f, () => Fill(Sub(El(0, 0, .97f, .97f), El(0, 0, .85f, .85f)), White));
-            S("rr", -.5f, -.5f, .5f, .5f, () => Fill(Bx(0, 0, .5f, .5f, .3f), White));
+            S("rr", -.5f, -.5f, .5f, .5f, () => Fill(Bx(0, 0, .46f, .46f, .26f), White)); // 周囲の余白で、傾けてもフチがなめらかになる
             S("star", -.5f, -.5f, .5f, .5f, () => { var v = new float[20]; for (int i = 0; i < 10; i++) { float r = i % 2 == 0 ? .42f : .2f, a = Mathf.PI / 2 + i * Mathf.PI / 5; v[i * 2] = Mathf.Cos(a) * r; v[i * 2 + 1] = Mathf.Sin(a) * r; } Out(Poly(v), C("ffd84a")); });
             S("burst", -1f, -1f, 1f, 1f, () => { var v = new float[48]; for (int i = 0; i < 24; i++) { float r = i % 2 == 0 ? .95f - .13f * (i / 2 % 3) : .5f, a = i * Mathf.PI / 12; v[i * 2] = Mathf.Cos(a) * r; v[i * 2 + 1] = Mathf.Sin(a) * r; } Fill(Poly(v), White); });
             S("puff", -.5f, -.5f, .5f, .5f, () => Fill(U(El(-.16f, -.08f, .26f, .24f), El(.17f, -.1f, .24f, .22f), El(0, .14f, .27f, .25f)), White));

@@ -17,7 +17,7 @@ Shader "Bujini/Flat"
             V vert(A i){ V o; o.p=TransformObjectToHClip(i.p.xyz); o.uv=i.uv; o.mix=i.mix; o.c=i.c; return o; }
             half4 frag(V i):SV_Target
             {
-                half4 t=SAMPLE_TEXTURE2D(_MainTex,sampler_MainTex,i.uv.xy); // 乗算済みアルファ
+                half4 t=SAMPLE_TEXTURE2D_BIAS(_MainTex,sampler_MainTex,i.uv.xy,-0.4); // 乗算済みアルファ
                 half4 g=SAMPLE_TEXTURE2D_BIAS(_GlyphTex,sampler_GlyphTex,i.uv.xy,-0.5);
                 half4 s=half4(lerp(t.rgb*i.c.rgb,i.mix.rgb*t.a,i.mix.a),t.a)*i.c.a;
                 half oa=max(g.r,g.g*i.mix.a);

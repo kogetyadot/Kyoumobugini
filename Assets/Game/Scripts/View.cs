@@ -120,6 +120,7 @@ namespace Bujini
             order.Clear(); order.AddRange(s.actors); order.Sort((p, q) => q.p.y.CompareTo(p.p.y));
             foreach (var a in order)
             {
+                if (a == s.player) continue; // 自機は最後に描く
                 if (Mathf.Abs(a.p.x - cam.x) > half.x + 1.5f || Mathf.Abs(a.p.y + a.z * .5f - cam.y) > half.y + 2) continue;
                 if (a.Charging && a.v.sqrMagnitude > 20) Speed(b, a);
                 b.white = a.flash * .7f; DrawActor(b, a, s); b.white = 0;
@@ -136,12 +137,26 @@ namespace Bujini
                 float ang = Mathf.Atan2(a.aim.y, a.aim.x) * Mathf.Rad2Deg; b.D("chev", q.x, q.y, 1.5f, 1.3f, Ink, ang); b.D("chev", q.x, q.y, 1.15f, .95f, Red, ang);
             }
             foreach (var q in bubbles) if (q.age >= 0) DrawBubble(b, q, half, cam);
+            Hero(b, s);
             foreach (var q in pops)
             {
                 float t = q.age / q.life, sc = q.age < .1f ? Mathf.Lerp(.3f, 1.25f, q.age / .1f) : Mathf.Lerp(1.25f, 1f, (q.age - .1f) / .08f), al = Mathf.Clamp01((1 - t) * 4);
                 float w = b.Width(q.t) * q.size * .5f, x = Mathf.Clamp(q.p.x, cam.x - half.x + w + .2f, cam.x + half.x - w - .2f);
                 b.Text(q.t, x, q.p.y + t * .7f, q.size * sc, A(q.c, al), A(q.o, al), .5f, q.rot);
             }
+        }
+
+        /// <summary>自機。人の裏でも見失わないよう、常に人や煙より手前に描く。黄色のフチと頭上の目印は自機だけが使う。</summary>
+        void Hero(Batch b, Sim s)
+        {
+            var a = s.player; bool up = a.st != St.Fly && a.st != St.Down;
+            // 開始直後と起き上がった時は、輪が縮んで居場所を知らせる
+            float k = s.time < .9f ? s.time / .9f : up && s.invuln > .8f ? 1 - (s.invuln - .8f) / .7f : 1;
+            if (k < 1) { float r = Mathf.Lerp(3.4f, .8f, 1 - (1 - k) * (1 - k)); b.D("ring", a.p.x, a.p.y + .6f, r * 1.04f, r * 1.04f, A(Ink, .7f * (1 - k * k))); b.D("ring", a.p.x, a.p.y + .6f, r, r, A(Yellow, 1 - k * k)); }
+            b.white = a.flash * .7f; DrawActor(b, a, s); b.white = 0;
+            if (bubbles.Exists(q => q.a == a && q.age >= 0)) return; // しゃべっている間はフキダシが目印になる
+            float y = a.p.y + a.z + (a.st == St.Down ? 1.35f : 2.12f) + Mathf.Abs(Mathf.Sin(clock * 4.5f)) * .1f;
+            b.D("chev", a.p.x, y, .86f, .86f, Ink, -90); b.D("chev", a.p.x, y, .6f, .6f, Yellow, -90);
         }
 
         void DrawPart(Batch b, Part q) { float t = q.age / q.life; b.D(q.s, q.p.x, q.p.y + q.z, q.size, q.size, A(q.c, Mathf.Clamp01((1 - t) * 2)), q.rot); }
@@ -195,7 +210,7 @@ namespace Bujini
                 case Kind.Dog: Dog(b, a); return;
                 case Kind.Player:
                     if (s.invuln > 0 && a.st == St.Walk && Mathf.Sin(clock * 40) > .35f) b.white = .6f;
-                    b.sil = Color.white; b.silGrow = .095f; Person(b, a, true, a.p, a.phase); b.sil = null; Person(b, a, true, a.p, a.phase); return;
+                    b.sil = Ink; b.silGrow = .15f; Person(b, a, true, a.p, a.phase); b.sil = Yellow; b.silGrow = .1f; Person(b, a, true, a.p, a.phase); b.sil = null; Person(b, a, true, a.p, a.phase); return;
                 default: Person(b, a, false, a.p, a.phase); return;
             }
         }

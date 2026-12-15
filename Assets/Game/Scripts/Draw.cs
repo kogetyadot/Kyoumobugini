@@ -69,18 +69,18 @@ namespace Bujini
         }
         public void D(string n, in M2 m) => D(n, m, Color.white);
         public void D(string n, float x, float y, float sx, float sy, Color c, float rot = 0) => D(n, M2.TRS(x, y, rot, sx, sy), c);
-        public void Rect(float x, float y, float w, float h, Color c, float rot = 0) => D("px", M2.TRS(x, y, rot, w * 4, h * 4), c);
+        public void Rect(float x, float y, float w, float h, Color c, float rot = 0) { if (rot != 0 && h > 2) Round(x, y, w, h, .15f, c, rot); else D("px", M2.TRS(x, y, rot, w * 4, h * 4), c); } // 傾いた大きな帯はフチをなめらかに
         public void Line(Vector2 a, Vector2 b, float w, Color c) { var d = b - a; Rect((a.x + b.x) / 2, (a.y + b.y) / 2, d.magnitude, w, c, Mathf.Atan2(d.y, d.x) * Mathf.Rad2Deg); }
 
         /// <summary>角の大きさを保って伸ばす角丸の板。</summary>
         public void Round(float x, float y, float w, float h, float r, Color c, float rot = 0)
         {
             r = Mathf.Min(r, Mathf.Min(w, h) / 2);
-            var s = at["rr"]; float f = .3f; var m = M2.TRS(x, y, rot, 1, 1);
+            var s = at["rr"]; float f = .3f, e = r * (.04f / .26f); var m = M2.TRS(x, y, rot, 1, 1); // e: 元絵の余白の分だけ外へ広げる
             for (int i = 0; i < 3; i++) for (int j = 0; j < 3; j++)
                 {
-                    float X(int k) => k == 0 ? -w / 2 : k == 1 ? -w / 2 + r : k == 2 ? w / 2 - r : w / 2;
-                    float Y(int k) => k == 0 ? -h / 2 : k == 1 ? -h / 2 + r : k == 2 ? h / 2 - r : h / 2;
+                    float X(int k) => k == 0 ? -w / 2 - e : k == 1 ? -w / 2 + r : k == 2 ? w / 2 - r : w / 2 + e;
+                    float Y(int k) => k == 0 ? -h / 2 - e : k == 1 ? -h / 2 + r : k == 2 ? h / 2 - r : h / 2 + e;
                     float T(int k) => k == 0 ? .004f : k == 1 ? f : k == 2 ? 1 - f : .996f;
                     Quad(new Spr
                     {
@@ -114,17 +114,17 @@ namespace Bujini
     public class Glyphs
     {
         public struct G { public Spr s; public float adv; }
-        const int Size = 2048, Cell = 96; const float Em = 66;
+        const int Size = 3072, Cell = 144; const float Em = 99;
         public readonly Texture2D tex;
         readonly Dictionary<char, G> map = new Dictionary<char, G>();
-        readonly byte[] buf = new byte[Cell * Cell * 4], full = new byte[Size * Size * 4];
+        readonly byte[] buf = new byte[Cell * Cell * 4], full = new byte[Size * Size * 2];
         int next; bool dirty;
 #if UNITY_WEBGL && !UNITY_EDITOR
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern float BujiniGlyph(int code, int cell, float em, byte[] dst);
 #else
         Font font;
 #endif
-        public Glyphs() { tex = new Texture2D(Size, Size, TextureFormat.RGBA32, true, true) { filterMode = FilterMode.Trilinear, name = "Glyphs" }; dirty = true; Get('?'); }
+        public Glyphs() { tex = new Texture2D(Size, Size, TextureFormat.RG16, true, true) { filterMode = FilterMode.Trilinear, name = "Glyphs" }; dirty = true; Get('?'); }
         public void Warm(string s) { foreach (char c in s) Get(c); Flush(); }
         public void Flush() { if (!dirty) return; tex.SetPixelData(full, 0); tex.Apply(true); dirty = false; }
         public G Get(char c)
@@ -134,7 +134,7 @@ namespace Bujini
             if (y + Cell > Size) return map['?'];
             next++;
             float adv = Raster(c);
-            for (int j = 0; j < Cell; j++) System.Buffer.BlockCopy(buf, j * Cell * 4, full, ((y + j) * Size + x) * 4, Cell * 4);
+            for (int j = 0; j < Cell; j++) for (int i = 0; i < Cell; i++) { int f = ((y + j) * Size + x + i) * 2, q = (j * Cell + i) * 4; full[f] = buf[q]; full[f + 1] = buf[q + 1]; }
             float e = (Cell / 2 - 1) / Em;
             g = new G { adv = adv, s = new Spr { uv0 = new Vector2(x + 1, y + 1) / Size, uv1 = new Vector2(x + Cell - 1, y + Cell - 1) / Size, min = new Vector2(-e, -e), max = new Vector2(e, e) } };
             map[c] = g; dirty = true; return g;

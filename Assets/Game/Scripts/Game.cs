@@ -19,21 +19,23 @@ namespace Bujini
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern void BujiniReady();
         [System.Runtime.InteropServices.DllImport("__Internal")] static extern float BujiniTap(int i);
         const bool WebTap = true;
+        [System.Runtime.InteropServices.DllImport("__Internal")] static extern float BujiniDpr(float v);
 #else
-        static float BujiniSafe(int i) => 0; static float BujiniHeight() => 800; static void BujiniReady() { } static float BujiniTap(int i) => 0;
+        static float BujiniSafe(int i) => 0; static float BujiniHeight() => 800; static void BujiniReady() { } static float BujiniTap(int i) => 0; static float BujiniDpr(float v) => 1;
         static readonly bool WebTap = false;
 #endif
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         static void Boot() { if (FindAnyObjectByType<Game>() == null) new GameObject("Game").AddComponent<Game>(); }
 
         Camera cam; Batch world, city, back; int stage; StageInfo Info => StageInfo.All[stage];
-        readonly List<(Rect r, int id)> buttons = new List<(Rect, int)>(); bool tap; Vector2 tapPos; float taps; // 画面上のボタン(id: 0以上=そのステージへ)
+        readonly List<(Rect r, int id)> buttons = new List<(Rect, int)>(); const int PauseId = 100, ResumeId = 101, TitleId = 102, QualityId = 103; bool tap; Vector2 tapPos; float taps; // 画面上のボタン(id: 0以上=そのステージへ)
         View view; Sfx sfx; Glyphs gl; Sim sim;
         Mode mode; float modeT, slow, slowScale = 1, shake, punch, hudPop, shownScore, banner; string bannerText = "", bannerSub = ""; Color bannerCol;
         int seed, lastTick; bool newBest, paused; List<string> diary = new List<string>(); string rank = "";
-        Vector2 half, camPos, mem, botInput; int botFrame; public int bot = -1;
+        Vector2 half, view2, camPos, mem, botInput; int botFrame; public int bot = -1;
         // タッチ
         bool held; Vector2 origin, now; bool pressed; bool touchUsed;
+        float zoom = 1;                             // 世界はHUDよりこの倍率だけ広く映す
         float fps = 60; bool showFps;
 
         void Start()
@@ -43,14 +45,14 @@ namespace Bujini
             cam.orthographic = true; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = C("aaa4c6"); cam.allowHDR = false; cam.allowMSAA = false;
             if (FindAnyObjectByType<AudioListener>() == null) cam.gameObject.AddComponent<AudioListener>();
             var at = new Atlas(); at.Build(); gl = new Glyphs();
-            gl.Warm("0123456789,.+-×!?%:/ 今日も無事に。朝の通勤スコア最高連鎖紙一重ギリギリニアミス止まれ通学路不動産喫茶どっかーんえっあわぁすみせ遅刻する待ってワン歩きホほぼ大変では者級信号が青になりした引つけかタプクースで出矢印画面をラグ");
+            gl.Warm("画質軽い標準きれいひとやすみつづけるもう一度最初からやり直すタイトルへ次は満員電車きょうの日記晴れときどき急停車揺れますつかまる所は、ない急ブレーキ!全員滑る急発進!全員戻ってくるまもなく無事ヶ丘停車の揺れに注意発車しますまた揺れますカーブです体幹が試されるドアが開きます閉まります駆け込みが来ますかばんは挟まりました非常事態です運転士も急いでいる終点!降りた。正確には押し出された。赤い人が、滑ってくる。転職するなら今日その椅子空きません急停車寝過ごし一日の合計自己ベスト更新巻き込み0123456789,.+-×!?%:/ 今日も無事に。朝の通勤スコア最高連鎖紙一重ギリギリニアミス止まれ通学路不動産喫茶どっかーんえっあわぁすみせ遅刻する待ってワン歩きホほぼ大変では者級信号が青になりした引つけかタプクースで出矢印画面をラグ");
             var mat = new Material(Resources.Load<Shader>("Bujini")); mat.SetTexture("_MainTex", at.tex); mat.SetTexture("_GlyphTex", gl.tex);
             back = new Batch(at, gl, mat, "Back", -1); city = new Batch(at, gl, mat, "City", 0); world = new Batch(at, gl, mat, "World", 1);
             view = new View();
             sfx = new Sfx(gameObject);
             var url = Application.absoluteURL ?? ""; int k = url.IndexOf("bot="); if (k >= 0 && k + 4 < url.Length) bot = url[k + 4] - '0'; showFps = url.Contains("fps");
             seed = System.Environment.TickCount & 0xffff;
-            Title(); BujiniReady();
+            LoadQuality(); Title(); BujiniReady();
         }
 
         void Title() { mode = Mode.Title; modeT = 0; SetStage(0); NewSim(); }
@@ -82,7 +84,7 @@ namespace Bujini
                 if (!WebTap) { tap = true; tapPos = pos; }
             }
             float n = BujiniTap(0); if (n != taps) { taps = n; tap = true; tapPos = new Vector2(BujiniTap(1) * Screen.width, BujiniTap(2) * Screen.height); }
-            if (tap && Vector2.Distance(ToWorld(tapPos), MutePos()) < 1.0f) { tap = false; sfx.SetMuted(!sfx.muted); sfx.Play("tap"); }
+            if (tap && Vector2.Distance(ToHud(tapPos), MutePos()) < .8f) { tap = false; sfx.SetMuted(!sfx.muted); sfx.Play("tap"); }
             if (!down) held = false;
             now = pos;
             if (held)
@@ -93,8 +95,7 @@ namespace Bujini
             return Vector2.ClampMagnitude(v, 1);
         }
         float StickR() => Screen.height / Mathf.Max(BujiniHeight(), 1) * 46f;
-        Vector2 ToWorld(Vector2 px) => new Vector2((px.x / Screen.width * 2 - 1) * half.x, (px.y / Screen.height * 2 - 1) * half.y) + camPos;
-        Vector2 MutePos() => new Vector2(camPos.x + half.x - .85f - SafeX(3), camPos.y + half.y - .85f - SafeTop());
+        Vector2 MutePos() => new Vector2(half.x - .85f - SafeX(3), half.y - .85f - SafeTop());
         float SafeTop() => BujiniSafe(0) / BujiniHeight() * half.y * 2;
         float SafeX(int i) => BujiniSafe(i) / BujiniHeight() * half.y * 2;
         int Next => (stage + 1) % StageInfo.All.Length;
@@ -103,12 +104,31 @@ namespace Bujini
 
         void OnApplicationFocus(bool f) { if (!f && mode == Mode.Play && !Application.isEditor && bot < 0) paused = true; }
 
+        // ==== 画質 ====
+        // 描画の細かさの上限。本人が選んだ時だけ変わり、自動では変えない。
+        static readonly float[] Sharp = { 1.5f, 2, 3 }; static readonly string[] SharpName = { "軽い", "標準", "きれい" };
+        int quality = 1, levels = 1;             // levels: この端末で差が出る段階の数(1なら選択肢を出さない)
+        void LoadQuality()
+        {
+            float native = BujiniDpr(0); levels = native > 2.05f ? 3 : native > 1.55f ? 2 : 1;
+            quality = Mathf.Clamp(PlayerPrefs.GetInt("quality", 1), 0, Mathf.Max(1, levels - 1)); BujiniDpr(Sharp[quality]);
+        }
+        void NextQuality() { quality = (quality + 1) % levels; PlayerPrefs.SetInt("quality", quality); PlayerPrefs.Save(); BujiniDpr(Sharp[quality]); sfx.Play("tap"); }
+        void QualityButton(Batch b, float y, float w, float h, float size) { if (levels > 1) Button(b, 0, y, w, h, "画質: " + SharpName[quality], "", C("cfe6ff"), QualityId, size); }
+
         // ==== 毎フレーム ====
         void Update()
         {
             float real = Mathf.Min(Time.unscaledDeltaTime, .05f); fps = Mathf.Lerp(fps, 1 / Mathf.Max(Time.unscaledDeltaTime, .001f), .05f);
             Layout(); var input = ReadInput();
-            if (paused) { if (pressed || tap) { paused = false; pressed = tap = false; } else { sfx.Mix(0, 0, 0, real); Render(0); return; } }
+            if (paused)
+            {
+                int hit = Pressed(); var kb = Keyboard.current; if (kb != null) { if (kb.rKey.wasPressedThisFrame) hit = stage; if (kb.tKey.wasPressedThisFrame) hit = TitleId; } if (pressed) hit = ResumeId;
+                if (hit == QualityId) { NextQuality(); hit = -1; }
+                if (hit < 0) { sfx.Mix(0, 0, 0, real); sfx.Rail(0, real); Render(0); return; }
+                paused = pressed = tap = false;
+                if (hit == TitleId) { sfx.Play("tap"); Title(); } else if (hit != ResumeId) Begin(hit); else { slow = .7f; slowScale = .25f; } // 指を戻す間だけゆっくり再開する
+            }
             modeT += real; float scale = 1;
             if (slow > 0) { slow -= real; scale = slowScale; }
             float dt = real * scale;
@@ -118,11 +138,12 @@ namespace Bujini
                 if (sim.over || sim.time > 30) NewSim();
                 StepSim(dt, 3);
                 int hit = Pressed(); var kb = Keyboard.current; if (kb != null) { if (kb.digit1Key.wasPressedThisFrame) hit = 0; if (kb.digit2Key.wasPressedThisFrame) hit = 1; }
-                if (hit >= 0 && modeT > .2f) Begin(hit); else if (pressed && modeT > .2f) Begin(0);
+                if (hit == QualityId) NextQuality(); else if (hit >= 0 && modeT > .2f) Begin(hit); else if (pressed && modeT > .2f) Begin(0);
             }
             else if (mode == Mode.Ready) { sim.player.age += dt; if (modeT > 1.5f) { mode = Mode.Play; modeT = 0; } }
             else if (mode == Mode.Play)
             {
+                if (Pressed() == PauseId) { paused = true; sfx.Play("tap"); Render(0); return; }
                 StepSim(dt, bot, input);
                 int left = Mathf.CeilToInt(sim.Left); if (left <= 5 && left < lastTick && left > 0) { lastTick = left; sfx.Play("tick", .9f, 1 + (5 - left) * .08f); hudPop = 1; }
                 if (sim.over) Finish();
@@ -131,8 +152,8 @@ namespace Bujini
             else if (mode == Mode.Result)
             {
                 float was = modeT - real; if (was < 1.5f && modeT >= 1.5f) { sfx.Play("stamp"); shake = .25f; if (newBest) sfx.Play("fan", .8f); }
-                int hit = Pressed(); var kb = Keyboard.current; if (kb != null && kb.rKey.wasPressedThisFrame) hit = stage; if (pressed) hit = Next;
-                if (hit >= 0 && modeT > 1.0f) Begin(hit);
+                int hit = Pressed(); var kb = Keyboard.current; if (kb != null && kb.rKey.wasPressedThisFrame) hit = stage; if (kb != null && (kb.escapeKey.wasPressedThisFrame || kb.tKey.wasPressedThisFrame)) hit = TitleId; if (pressed) hit = Next;
+                if (hit >= 0 && modeT > 1.0f) { if (hit == TitleId) { sfx.Play("tap"); Title(); } else Begin(hit); }
             }
 
             view.Tick(dt);
@@ -236,24 +257,38 @@ namespace Bujini
         {
             float asp = Mathf.Max(.3f, Screen.width / (float)Mathf.Max(1, Screen.height));
             float h = Mathf.Max(13.4f, 13.3f / asp); half = new Vector2(h * asp, h) / 2;
+            // 縦画面では、画面の外で構える走者(±7.3)や車両の端まで映るように世界だけ引く
+            zoom = mode == Mode.Title ? 1 : Mathf.Max(1, (stage == 0 ? 16.2f : 14.3f) / asp / h); view2 = half * zoom; h *= zoom;
             float spare = h - 12.4f; // 縦長なら上にHUD、下に親指の場所を空ける
-            float top = asp > 1.42f ? .75f : Mathf.Clamp(spare * .36f, 2.2f, 4.6f) + SafeTop();
-            camPos = new Vector2(0, Sim.HY + 1.2f + top - half.y);
+            float top = asp > 1.42f ? .75f : Mathf.Clamp(spare * .36f, 2.2f, 4.6f * zoom) + SafeTop() * zoom;
+            camPos = new Vector2(0, Sim.HY + 1.2f + top - view2.y);
         }
 
         void Render(float dt)
         {
             var sh = new Vector2(Mathf.PerlinNoise(view.clock * 31, 0) - .5f, Mathf.PerlinNoise(0, view.clock * 31) - .5f) * shake * 1.1f;
-            float z = 1 - punch * .035f; cam.orthographicSize = half.y * z;
+            float z = 1 - punch * .035f; cam.orthographicSize = view2.y * z;
             var c = camPos + sh; if (sim != null) c += (sim.player.p - camPos) * (1 - z) * .6f;
             cam.transform.position = new Vector3(c.x, c.y, -10);
             if (stage == 1) view.Outside(back, sim); buttons.Clear();
-            var b = world; b.Begin(); view.World(b, sim, half, camPos);
+            var b = world; b.Begin(); view.World(b, sim, view2, camPos);
             // HUDは揺らさない
-            hud = M2.T(c.x - 0, c.y); k = z;
+            hud = M2.T(c.x - 0, c.y); k = z * zoom;
             if (mode == Mode.Title) DrawTitle(b); else if (mode == Mode.Result) DrawResult(b); else DrawPlay(b);
             float mx = X(half.x - .85f - SafeX(3)), my = Y(half.y - .85f - SafeTop()); b.D("dot", mx, my, 1.15f * k, 1.15f * k, A(Ink, .75f)); b.D(sfx.muted ? "spkOff" : "spkOn", mx, my, .85f * k, .85f * k, Color.white);
-            if (paused) { b.Rect(X(0), Y(0), half.x * 2.2f, half.y * 2.2f, A(Ink, .6f)); T(b, "ひとやすみ", 0, .6f, 1.5f, Color.white); T(b, touchUsed ? "タップで再開" : "クリックかスペースで再開", 0, -.9f, .7f, Yellow); }
+            if (mode == Mode.Play && !paused)
+            {
+                float px = half.x - 2.25f - SafeX(3), py = half.y - .85f - SafeTop(); b.D("dot", X(px), Y(py), 1.15f * k, 1.15f * k, A(Ink, .75f)); b.D("pause", X(px), Y(py), 1.1f * k, 1.1f * k, Color.white);
+                buttons.Add((new Rect(px - .7f, py - .85f, 1.4f, 1.7f), PauseId));
+            }
+            if (paused)
+            {
+                b.Rect(X(0), Y(0), half.x * 2.2f * k, half.y * 2.2f * k, A(Ink, .72f)); T(b, "ひとやすみ", 0, 3.6f, 1.5f, Color.white);
+                Button(b, 0, 1.2f, 7.4f, 1.7f, "つづける", Touch ? "" : "スペース", Yellow, ResumeId, .8f);
+                Button(b, 0, -.95f, 7.4f, 1.5f, "最初からやり直す", Touch ? "" : "R", C("e9dcc6"), stage, .62f);
+                Button(b, 0, -2.9f, 7.4f, 1.5f, "タイトルへ", Touch ? "" : "T", C("e9dcc6"), TitleId, .62f);
+                QualityButton(b, -5.0f, 5.6f, 1.3f, .56f);
+            }
             if (showFps) T(b, Mathf.RoundToInt(fps) + " / " + b.Quads, 0, half.y - .4f, .4f, Color.white);
             gl.Flush(); b.End();
         }
@@ -284,24 +319,24 @@ namespace Bujini
 
             if (banner > 0 && mode == Mode.Play)
             {
-                float life = banner, inn = Mathf.Clamp01((1.9f - life) * 9), al = Mathf.Clamp01(life * 5), by = FieldY() + (Wide ? 6.15f : 6.95f), s1 = .82f, s2 = .5f;
+                float life = banner, inn = Mathf.Clamp01((1.9f - life) * 9), al = Mathf.Clamp01(life * 5), by = FieldY() + (Wide ? 6.15f : -7.0f) / zoom, s1 = .82f, s2 = .5f;
                 float w1 = b.Width(bannerText) * s1, w2 = b.Width(bannerSub) * s2, w = w1 + w2 + 1.15f, l = -w / 2 + .4f, g = Mathf.Lerp(1.25f, 1, inn);
                 b.Round(X(0), Y(by), (w + .2f) * k * g, 1.25f * k * g * al, .6f, A(bannerCol, al)); b.Round(X(0), Y(by), w * k * g, 1.05f * k * g * al, .5f, A(Ink, al));
                 T(b, bannerText, l, by, s1, A(bannerCol, al), 0, 0, A(Ink, al)); T(b, bannerSub, l + w1 + .35f, by - .04f, s2, A(Color.white, al), 0, 0, A(Ink, al));
             }
             if (mode == Mode.Ready)
             {
-                float t = modeT, s = t < .15f ? t / .15f : 1; b.Rect(X(0), Y(0 + FieldY()), half.x * 2.3f, 4.1f * k * s, A(Ink, .86f), -3);
+                float t = modeT, s = t < .15f ? t / .15f : 1; b.Rect(X(0), Y(0 + FieldY()), half.x * 2.3f * k, 4.1f * k * s, A(Ink, .86f), -3);
                 T(b, Info.name, 0, FieldY() + .95f, 1.5f * s, Yellow, .5f, -3); T(b, Info.hint, 0, FieldY() - .3f, .82f * s, Color.white, .5f, -3);
                 T(b, Touch ? "画面のどこでもドラッグ" : "矢印キー・WASD・ドラッグ", 0, FieldY() - 1.25f, .52f * s, Cyan, .5f, -3);
             }
-            if (mode == Mode.Finish) { float t = Mathf.Clamp01(modeT * 6); b.Rect(X(0), Y(FieldY()), half.x * 2.3f, 3.9f * k * t, A(Ink, .86f), -3); T(b, Info.doneBig, 0, FieldY() + .35f, 1.9f * Mathf.Lerp(1.8f, 1, t), Yellow, .5f, -3); T(b, Info.doneSub, 0, FieldY() - 1.25f, .55f, Color.white, .5f, -3); }
+            if (mode == Mode.Finish) { float t = Mathf.Clamp01(modeT * 6); b.Rect(X(0), Y(FieldY()), half.x * 2.3f * k, 3.9f * k * t, A(Ink, .86f), -3); T(b, Info.doneBig, 0, FieldY() + .35f, 1.9f * Mathf.Lerp(1.8f, 1, t), Yellow, .5f, -3); T(b, Info.doneSub, 0, FieldY() - 1.25f, .55f, Color.white, .5f, -3); }
             if (held && mode == Mode.Play)
             {   // スティック
                 var o = ToHud(origin); var n = ToHud(now); float r = StickR() / Screen.height * half.y * 2; b.D("ring", X(o.x), Y(o.y), r * k, r * k, new Color(1, 1, 1, .45f)); b.D("dot", X(n.x), Y(n.y), r * .9f * k, r * .9f * k, new Color(1, 1, 1, .55f));
             }
         }
-        float FieldY() => -camPos.y;
+        float FieldY() => -camPos.y / zoom;
         Vector2 ToHud(Vector2 px) => new Vector2((px.x / Screen.width * 2 - 1) * half.x, (px.y / Screen.height * 2 - 1) * half.y);
 
         void Button(Batch b, float x, float y, float w, float h, string label, string sub, Color c, int id, float size)
@@ -314,32 +349,34 @@ namespace Bujini
         void DrawTitle(Batch b)
         {
             float cy = FieldY() + (Wide ? .9f : 1.2f), s = Mathf.Min(1, half.x * 2 / 15f), sway = Mathf.Sin(view.clock * 1.3f) * 1.2f;
-            b.Rect(X(0), Y(0), half.x * 2.2f, half.y * 2.2f, A(Ink, .30f)); b.Rect(X(.15f), Y(cy - .2f), half.x * 2.4f, 5.0f * s, A(Ink, .9f), -4); b.Rect(X(0), Y(cy), half.x * 2.4f, 4.7f * s, Yellow, -4);
+            b.Rect(X(0), Y(0), half.x * 2.2f * k, half.y * 2.2f * k, A(Ink, .30f)); b.Rect(X(.15f), Y(cy - .2f), half.x * 2.4f, 5.0f * s, A(Ink, .9f), -4); b.Rect(X(0), Y(cy), half.x * 2.4f, 4.7f * s, Yellow, -4);
             for (int i = -14; i <= 14; i++) { float x = i * 1.1f, r = Mathf.Tan(-4 * Mathf.Deg2Rad) * x; b.Rect(X(x), Y(cy + r + 2.12f * s), .6f, .42f * s, A(Color.white, .95f), -4); b.Rect(X(x), Y(cy + r - 2.12f * s), .6f, .42f * s, A(Color.white, .95f), -4); }
             string a = "今日も", c = "無事に。"; float sz = 2.35f * s;
             for (int i = 0; i < 4; i++) { float fall = i == 1 ? -14 + sway * 3 : i % 2 == 0 ? -5 : 6; T(b, c[i] + "", (-3.1f + i * 2.25f) * s, cy + (-.55f + (i == 1 ? .1f : 0) - .13f * i) * s, sz * (i == 1 ? 1.1f : 1), i == 1 ? Red : Ink, .5f, fall, Color.white); }
             for (int i = 0; i < 3; i++) T(b, a[i] + "", (-4.4f + i * 1.2f) * s, cy + (1.52f - i * .08f) * s, 1.15f * s, Ink, .5f, 4 + sway, Color.white);
             T(b, Touch ? "行き先をタップ" : "行き先をえらんで出勤", 0, cy - 3.3f * s, .6f * s, Color.white);
             for (int i = 0; i < StageInfo.All.Length; i++) { var q = StageInfo.All[i]; Button(b, (i - .5f) * 6.2f * s, cy - 4.85f * s, 5.8f * s, 1.9f * s, (Touch ? "" : (i + 1) + " ") + q.name, q.Best > 0 ? "最高 " + q.Best.ToString("N0") : "まだ無事", i == 0 ? Yellow : C("7fe0c8"), i, .74f * s); }
-            if (StageInfo.Total > 0) T(b, "一日の合計 " + StageInfo.Total.ToString("N0"), 0, cy - 6.35f * s, .52f * s, Yellow);
+            if (StageInfo.Total > 0) T(b, "一日の合計 " + StageInfo.Total.ToString("N0"), 0, cy - 6.3f * s, .52f * s, Yellow);
+            QualityButton(b, Wide ? -half.y + .85f : cy - 8f * s, 5.2f * s, 1.15f * s, .5f * s);
         }
 
         void DrawResult(Batch b)
         {
             float w = Mathf.Min(half.x * 2 - .8f, 14.5f), h = Mathf.Min(half.y * 2 - 1.4f - SafeTop(), 12.4f), inn = 1 - Mathf.Pow(1 - Mathf.Clamp01(modeT * 3), 3), oy = (inn - 1) * half.y * 2, sc = Mathf.Min(1, w / 13f);
-            b.Rect(X(0), Y(0), half.x * 2.2f, half.y * 2.2f, A(Ink, .5f * inn)); b.Round(X(.14f), Y(oy - .18f), w * k, h * k, .5f, A(Ink, .8f), -.6f); b.Round(X(0), Y(oy), w * k, h * k, .5f, Paper, -.6f);
+            b.Rect(X(0), Y(0), half.x * 2.2f * k, half.y * 2.2f * k, A(Ink, .5f * inn)); b.Round(X(.14f), Y(oy - .18f), w * k, h * k, .5f, A(Ink, .8f), -.6f); b.Round(X(0), Y(oy), w * k, h * k, .5f, Paper, -.6f);
             float t = h / 2, l = -w / 2 + .75f; var line = A(C("46a6a8"), .35f);
             T(b, "きょうの日記", l, oy + t - .95f, .8f * sc, C("46a6a8"), 0, 0, Clear); T(b, Info.name + " " + Info.weather, w / 2 - .7f, oy + t - .95f, .42f * sc, A(Ink, .7f), 1, 0, Clear);
             for (int i = 0; i < diary.Count; i++) { float y = oy + t - 2.25f - i * 1.05f; b.Rect(X(0), Y(y - .42f), (w - 1.3f) * k, .04f, line); int chars = Mathf.Clamp((int)((modeT - .35f - i * .22f) * 60), 0, diary[i].Length); T(b, diary[i].Substring(0, chars), l, y, Mathf.Min(.56f, (w - 1.5f) / Mathf.Max(1, b.Width(diary[i]))), Ink, 0, 0, Clear); }
             float sy = oy + t - 7.2f; float cnt = Mathf.Clamp01((modeT - .5f) / .9f); T(b, "スコア", l, sy + .55f, .48f * sc, A(Ink, .7f), 0, 0, Clear); T(b, Mathf.RoundToInt(sim.score * (1 - Mathf.Pow(1 - cnt, 3))).ToString("N0"), l, sy - .45f, 1.5f * sc, Red, 0, 0, Color.white);
             T(b, $"最大{sim.maxCombo}コンボ   最大{sim.maxChain}連鎖   巻き込み{sim.victims}", l, sy - 1.6f, .42f * sc, A(Ink, .8f), 0, 0, Clear); T(b, newBest ? "自己ベスト更新!" : Info.Best > 0 ? "最高 " + Info.Best.ToString("N0") : "", l, sy - 2.25f, .46f * sc, newBest ? Red : A(Ink, .6f), 0, 0, Clear);
-            if (modeT > 1.5f) { float q = Mathf.Lerp(2.4f, 1, Mathf.Clamp01((modeT - 1.5f) * 12)), sx = w / 2 - 2.35f * sc, yy = sy - .2f, r = 1.65f * sc * q; b.D("dot", X(sx), Y(yy), r * 2.04f, r * 2.04f, A(Red, .12f)); b.D("ring", X(sx), Y(yy), r, r, Red); T(b, rank, sx, yy, Mathf.Min(1.1f, 2.3f / b.Width(rank)) * sc * q, Red, .5f, 14, Clear); }
+            if (modeT > 1.5f) { float q = Mathf.Lerp(2.4f, 1, Mathf.Clamp01((modeT - 1.5f) * 12)), sx = w / 2 - 2.35f * sc, yy = sy - .2f, r = 1.65f * sc * q; b.D("dot", X(sx), Y(yy), r * 2.04f * k, r * 2.04f * k, A(Red, .12f)); b.D("ring", X(sx), Y(yy), r * k, r * k, Red); T(b, rank, sx, yy, Mathf.Min(1.1f, 2.3f / b.Width(rank)) * sc * q, Red, .5f, 14, Clear); }
             T(b, "一日の合計 " + StageInfo.Total.ToString("N0"), w / 2 - .7f, sy - 2.25f, .42f * sc, A(Ink, .7f), 1, 0, Clear);
             if (modeT > 1.0f)
             {
-                float y = oy - t + 1.05f, bw = (w - 1.6f) / 2, p = 1 + .02f * Mathf.Sin(view.clock * 6);
-                Button(b, -bw / 2 - .15f, y, bw, 1.35f, "もう一度", Touch ? "" : "R", C("e9dcc6"), stage, .56f * sc);
-                Button(b, bw / 2 + .15f, y, bw * p, 1.35f * p, Next == 0 ? "朝からやり直す" : "次は、" + StageInfo.All[Next].name, Touch ? "" : "スペース", Yellow, Next, .56f * sc);
+                float y = oy - t + 1.05f, av = w - 1.5f, w1 = av * .255f, w2 = av * .275f, w3 = av * .43f, g = av * .02f, x0 = -av / 2, p = 1 + .02f * Mathf.Sin(view.clock * 6);
+                Button(b, x0 + w1 / 2, y, w1, 1.35f, "タイトルへ", Touch ? "" : "T", C("e9dcc6"), TitleId, .5f * sc);
+                Button(b, x0 + w1 + g + w2 / 2, y, w2, 1.35f, "もう一度", Touch ? "" : "R", C("e9dcc6"), stage, .54f * sc);
+                Button(b, x0 + w1 + w2 + g * 2 + w3 / 2, y, w3 * p, 1.35f * p, Next == 0 ? "朝からやり直す" : "次は、" + StageInfo.All[Next].name, Touch ? "" : "スペース", Yellow, Next, .56f * sc);
             }
         }
     }

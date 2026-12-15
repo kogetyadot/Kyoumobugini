@@ -9,12 +9,14 @@ mergeInto(LibraryManager.library, {
     var x = S.x, ch = String.fromCharCode(code);
     x.globalCompositeOperation = 'source-over';
     x.fillStyle = '#000'; x.fillRect(0, 0, cell, cell);
-    x.font = '900 ' + em + 'px "Hiragino Maru Gothic ProN","Hiragino Sans","BIZ UDPGothic","Yu Gothic UI","Noto Sans CJK JP","Noto Sans JP",sans-serif';
+    // Appleの丸ゴシックには太字がなく、ブラウザの疑似的な太字だと漢字が潰れる。標準の太さを線で太らせる
+    var ap = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+    x.font = (ap ? "400 " : "900 ") + em + 'px "Hiragino Maru Gothic ProN","Hiragino Sans","BIZ UDPGothic","Yu Gothic UI","Noto Sans CJK JP","Noto Sans JP",sans-serif';
     x.textAlign = 'center'; x.textBaseline = 'alphabetic'; x.lineJoin = 'round';
     var y = cell / 2 + em * 0.37;
     x.globalCompositeOperation = 'lighter';
     x.strokeStyle = x.fillStyle = '#0f0'; x.lineWidth = em * 0.27; x.strokeText(ch, cell / 2, y); x.fillText(ch, cell / 2, y);
-    x.strokeStyle = x.fillStyle = '#f00'; x.lineWidth = em * 0.05; x.strokeText(ch, cell / 2, y); x.fillText(ch, cell / 2, y);
+    x.strokeStyle = x.fillStyle = '#f00'; x.lineWidth = em * (ap ? 0.075 : 0.05); x.strokeText(ch, cell / 2, y); x.fillText(ch, cell / 2, y);
     var d = x.getImageData(0, 0, cell, cell).data;
     for (var j = 0; j < cell; j++) HEAPU8.set(d.subarray(j * cell * 4, (j + 1) * cell * 4), dst + (cell - 1 - j) * cell * 4);
     return Math.max(x.measureText(ch).width / em, 0.25);
@@ -33,6 +35,8 @@ mergeInto(LibraryManager.library, {
     }
     return T[i];
   },
+  // 描画の細かさ(CSSピクセルあたり)の上限を変える。端末本来の値を返す。0なら変えない
+  BujiniDpr: function (v) { var n = window.devicePixelRatio || 1; if (v > 0) Module.devicePixelRatio = Math.min(n, v); return n; },
   BujiniHeight: function () { return window.innerHeight; },
   BujiniReady: function () { if (window.bujiniReady) window.bujiniReady(); }
 });

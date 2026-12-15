@@ -22,7 +22,7 @@ namespace Bujini
         public readonly List<Part> parts = new List<Part>(); public readonly List<Pop> pops = new List<Pop>();
         readonly List<Bubble> bubbles = new List<Bubble>(); readonly List<Ghost> ghosts = new List<Ghost>();
         readonly List<Actor> order = new List<Actor>();
-        public float clock, smug; float halfX;
+        public float clock, smug; float halfX; bool rainy;
 
         public void Clear() { parts.Clear(); pops.Clear(); bubbles.Clear(); ghosts.Clear(); smug = 0; }
 
@@ -99,10 +99,18 @@ namespace Bujini
         public void World(Batch b, Sim s, Vector2 half, Vector2 cam)
         {
             halfX = half.x;
-            if (s.stage == 1) TrainUnder(b, s); else if (s.stage == 3) LunchUnder(b, s);
+            rainy = s.stage == 5; if (s.stage == 1) TrainUnder(b, s); else if (s.stage == 3) LunchUnder(b, s); else if (s.stage == 5) StormUnder(b, s); else if (s.stage == 6) { Puddles(b, s); HomeUnder(b, s); }
             foreach (var q in parts) if (q.ground) DrawPart(b, q);
             // 突進の予告線
-            foreach (var a in s.actors) if (s.stage == 2) PathLane(b, s, a); else if (a.st == St.Tele && a.kind != Kind.Owner) { if (a.hasGoal) GoalLane(b, a); else Lane(b, a); }
+            foreach (var a in s.actors)
+            {
+                if (s.stage == 2 || a.kind == Kind.Chair || a.kind == Kind.Vac) PathLane(b, s, a);
+                else if (a.st != St.Tele || a.kind == Kind.Owner) continue;
+                else if (a.amp > 0) SnakeLane(b, a);
+                else if (a.lunge) { a.goal = a.p + a.aim * 3.2f; GoalLane(b, a); }
+                else if (a.hasGoal || a.kind == Kind.Trolley) GoalLane(b, a);
+                else Lane(b, a);
+            }
 
             foreach (var a in s.actors)
             {
@@ -117,7 +125,7 @@ namespace Bujini
 
             foreach (var g in ghosts) { b.sil = new Color(.55f, .95f, 1f, .5f * (1 - g.age / .28f)); b.silGrow = 0; Person(b, s.player, true, g.p, g.phase); b.sil = null; }
 
-            order.Clear(); order.AddRange(s.actors); if (s.stage == 2) AddDesks(s); order.Sort((p, q) => q.p.y.CompareTo(p.p.y));
+            order.Clear(); order.AddRange(s.actors); if (s.boxes.Count > 0) AddDesks(s); order.Sort((p, q) => q.p.y.CompareTo(p.p.y));
             foreach (var a in order)
             {
                 if (a == s.player) continue; // 自機は最後に描く
@@ -136,6 +144,7 @@ namespace Bujini
                 var q = hz ? new Vector2(-a.aim.x * lim, a.p.y + .3f) : new Vector2(a.p.x, -a.aim.y * lim); q += a.aim * Mathf.PingPong(clock * 2.4f, .35f);
                 float ang = Mathf.Atan2(a.aim.y, a.aim.x) * Mathf.Rad2Deg; b.D("chev", q.x, q.y, 1.5f, 1.3f, Ink, ang); b.D("chev", q.x, q.y, 1.15f, .95f, Red, ang);
             }
+            if (s.stage == 5) StormOver(b, s, half, cam);
             foreach (var q in bubbles) if (q.age >= 0) DrawBubble(b, q, half, cam);
             Hero(b, s);
             foreach (var q in pops)
@@ -153,7 +162,7 @@ namespace Bujini
             // 開始直後と起き上がった時は、輪が縮んで居場所を知らせる
             float k = s.time < .9f ? s.time / .9f : up && s.invuln > .8f ? 1 - (s.invuln - .8f) / .7f : 1;
             if (k < 1) { float r = Mathf.Lerp(3.4f, .8f, 1 - (1 - k) * (1 - k)); b.D("ring", a.p.x, a.p.y + .6f, r * 1.04f, r * 1.04f, A(Ink, .7f * (1 - k * k))); b.D("ring", a.p.x, a.p.y + .6f, r, r, A(Yellow, 1 - k * k)); }
-            b.white = a.flash * .7f; DrawActor(b, a, s); b.white = 0;
+            b.white = a.flash * .7f; DrawActor(b, a, s); b.white = 0; PriceTag(b, s);
             if (bubbles.Exists(q => q.a == a && q.age >= 0)) return; // しゃべっている間はフキダシが目印になる
             float y = a.p.y + a.z + (a.st == St.Down ? 1.35f : 2.12f) + Mathf.Abs(Mathf.Sin(clock * 4.5f)) * .1f;
             b.D("chev", a.p.x, y, .86f, .86f, Ink, -90); b.D("chev", a.p.x, y, .6f, .6f, Yellow, -90);
@@ -206,8 +215,14 @@ namespace Bujini
                 case Kind.Cart: Prop(b, a, a.hits > 0 ? "crate" : "cart", .4f); return;
                 case Kind.BikeBody: Prop(b, a, "bike", .2f, .3f); return;
                 case Kind.Case: Prop(b, a, "case", .4f); return;
-                case Kind.Orange: if (s.stage == 1) { b.D("can", a.p.x, a.p.y + a.z + .13f, 1, 1, Color.white, 90 + a.rot - a.p.x * 200); return; } b.D("orange", a.p.x, a.p.y + a.z + .15f, 1, 1, Color.white, a.rot - a.p.x * 200); return;
-                case Kind.Desk: Desk(b, a); return;
+                case Kind.Orange: if (s.stage == 1 || s.stage == 4) { b.D("can", a.p.x, a.p.y + a.z + .13f, 1, 1, Color.white, 90 + a.rot - a.p.x * 200); return; } b.D("orange", a.p.x, a.p.y + a.z + .15f, 1, 1, Color.white, a.rot - a.p.x * 200); return;
+                case Kind.Desk: Furniture(b, a, s.stage); return;
+                case Kind.Tower: Prop(b, a, "tower", .6f); return;
+                case Kind.TrolleyBody: Prop(b, a, "trolley", .4f); return;
+                case Kind.Vac: b.D("vac", Root(a, a.p, .4f) * M2.TRS(0, 0, a.st == St.Fly ? 0 : Mathf.Sin(clock * 9) * 2, a.v.x < 0 ? -1 : 1, 1)); return;
+                case Kind.Umbrella: b.D("umb", a.st == St.Idle ? M2.TRS(a.p.x, a.p.y + .3f, 100, .9f, .9f) : M2.T(a.p.x, a.p.y + .6f + a.z) * M2.TRS(0, 0, clock * 420 + a.seed, .95f, .95f) * M2.T(0, -.45f), Goods[a.seed % Goods.Length]); return;
+                case Kind.Sign: SignBoard(b, a); return;
+                case Kind.Cat: { float run = Mathf.Clamp01(a.v.magnitude / 4), bob = Mathf.Abs(Mathf.Sin(a.phase)) * .18f * run; var m = Root(a, a.p, .35f, bob) * M2.TRS(0, 0, 0, a.face * 1.1f, 1.1f); for (int i = 0; i < 4; i++) b.D("paw", m * M2.TRS(-.3f + i * .17f, .2f, Mathf.Sin(a.phase * 1.4f + i * 1.7f) * 50 * run, 1, 1)); b.D("cat", m); if (a.st == St.Down) Stars(b, a.p + new Vector2(0, .9f)); return; }
                 case Kind.ChairBody: Prop(b, a, "ochair", .45f); return;
                 case Kind.Paper: b.D("paper", a.p.x, a.p.y + .75f, 1.15f, 1.15f, Color.white, Mathf.Sin(clock * 30) * 14); return;
                 case Kind.Bowl: Prop(b, a, "bowl", 0, .2f); return;
@@ -237,20 +252,20 @@ namespace Bujini
         void Person(Batch b, Actor a, bool me, Vector2 pos, float phase)
         {
             bool big = a.kind == Kind.Big, bike = a.kind == Kind.Bike, fly = a.st == St.Fly, down = a.st == St.Down, tele = a.st == St.Tele, stum = a.st == St.Stumble;
-            bool crowd = a.kind == Kind.Crowd, student = a.kind == Kind.Student, owner = a.kind == Kind.Owner, chair = a.kind == Kind.Chair, boss = a.kind == Kind.Boss, tray = a.kind == Kind.Tray;
+            bool crowd = a.kind == Kind.Crowd, student = a.kind == Kind.Student, owner = a.kind == Kind.Owner, chair = a.kind == Kind.Chair, boss = a.kind == Kind.Boss, tray = a.kind == Kind.Tray, trol = a.kind == Kind.Trolley, drunk = a.kind == Kind.Drunk, kid = a.kind == Kind.Kid, leap = kid && a.wind > 0, umb = rainy && a.kind == Kind.Walker && a.skin % 4 != 0 && (a.st == St.Walk || a.st == St.Tele);
             bool pk = a.kind == Kind.Pack, slide = a.cone > 0 && !student && (tele || a.Charging), hold = a.hold > 0 && a.st == St.Walk; if (slide) stum = true;
-            bool phone = !hold && a.kind == Kind.Walker && a.skin % 2 == 0 && a.st == St.Walk;
+            bool phone = !hold && !umb && !a.chase && a.kind == Kind.Walker && a.skin % 2 == 0 && a.st == St.Walk;
             Vector2 dir = a.v.sqrMagnitude > .3f && !fly ? a.v.normalized : a.seat && a.aim.y > 0 || a.line > 0 && a.st == St.Walk ? Vector2.up : tele ? a.aim : new Vector2(a.face * .5f, -.3f);
             float run = tele ? 1 : Mathf.Clamp01(a.v.magnitude / 3.2f); if (tele) phase = clock * 24; if (fly || down || chair) run = 0;
             float sw = Mathf.Sin(phase), bob = Mathf.Abs(Mathf.Cos(phase)) * .08f * run; bool back = dir.y > .62f && !fly && !down;
 
             if (a.swing > 0) { float an = a.swing / .4f * 12.6f; dir = new Vector2(Mathf.Cos(an), Mathf.Sin(an)); back = dir.y > .3f; }
-            Color shirt = me ? Color.white : pk ? C("7a9a4e") : student ? C("3f57b5") : crowd ? (a.skin % 3 == 0 ? C("7a6fb0") : a.skin % 3 == 1 ? C("e07a5f") : C("5f8fbf")) : big ? C("ef8f3c") : bike ? C("35b07a") : boss ? C("4a4668") : Shirts[a.skin % Shirts.Length];
+            Color shirt = me ? Color.white : pk ? C("7a9a4e") : student ? C("3f57b5") : crowd ? (a.skin % 3 == 0 ? C("7a6fb0") : a.skin % 3 == 1 ? C("e07a5f") : C("5f8fbf")) : big ? C("ef8f3c") : bike ? C("35b07a") : boss ? C("4a4668") : drunk ? C("f1f1f6") : kid ? Goods[a.seed % Goods.Length] : Shirts[a.skin % Shirts.Length];
             Color pants = me ? C("46538f") : boss ? C("3a3654") : student ? C("2f3f86") : Pants[a.skin / 7 % Pants.Length];
             Color hair = me ? C("332b45") : student ? C("5a3524") : boss ? C("a9a6b5") : Hairs[a.skin / 3 % Hairs.Length];
             string style = me || boss ? "hairPart" : student ? "hairSpiky" : big ? "hairBald" : bike ? "helmet" : Styles[a.skin / 5 % Styles.Length]; if (bike) hair = Yellow;
 
-            var m = Root(a, pos, .65f, bike ? .42f : chair ? .24f + Mathf.Abs(Mathf.Sin(clock * 25)) * .03f : 0); if (boss) m = m * M2.TRS(0, 0, 0, 1.08f, 1.08f); if (big) m = m * M2.TRS(0, 0, 0, 1.12f, 1.12f);
+            var m = Root(a, pos, .65f, bike ? .42f : chair ? .24f + Mathf.Abs(Mathf.Sin(clock * 25)) * .03f : 0); if (boss) m = m * M2.TRS(0, 0, 0, 1.08f, 1.08f); if (kid) m = m * M2.TRS(0, 0, leap ? Mathf.Sin(clock * 12) * 14 : 0, .74f, .74f); if (big) m = m * M2.TRS(0, 0, 0, 1.12f, 1.12f);
             float lean = (stum ? Mathf.Sin(clock * 30) * 16 - dir.x * 14 : -dir.x * 9 * run) * (fly || down ? 0 : 1); m = m * M2.TRS(0, 0, lean, 1, 1);
             if (bike) m = m * M2.T(-.12f * a.face, 0);
 
@@ -265,7 +280,7 @@ namespace Bujini
             float by = .34f + bob, armY = big ? .85f : .76f, armX = big ? .5f : .25f;
             void Arm(int i)
             {
-                float r = boss && tele || chair && !tele ? i * (162 + Mathf.Sin(clock * 24) * 6) : tray ? i * 38 : hold && i == a.face ? i * 168 + Mathf.Sin(clock * 22) * 5 : fly || stum || owner && a.st == St.Dash ? i * (140 + 30 * Mathf.Sin(clock * 34 + i * 2)) : phone && i == a.face ? i * 75 : bike ? a.face * 62 : i * 12 - i * sw * 52 * run;
+                float r = boss && tele || chair && !tele ? i * (162 + Mathf.Sin(clock * 24) * 6) : leap || a.lunge ? i * (150 + Mathf.Sin(clock * 30) * 12) : trol ? a.face * 72 : umb && i == a.face ? i * 150 : tray ? i * 38 : hold && i == a.face ? i * 168 + Mathf.Sin(clock * 22) * 5 : fly || stum || owner && a.st == St.Dash ? i * (140 + 30 * Mathf.Sin(clock * 34 + i * 2)) : phone && i == a.face ? i * 75 : bike ? a.face * 62 : i * 12 - i * sw * 52 * run;
                 var q = m * M2.TRS(i * armX, armY + bob, r, 1, 1); b.D("arm", q, shirt);
                 if (phone && i == a.face) b.D("phone", q * M2.TRS(0, -.4f, -r, 1, 1));
                 if ((me || crowd && a.skin % 2 == 0) && i == a.face) b.D("bag", q * M2.TRS(0, -.44f, -r * .7f, 1, 1));
@@ -279,16 +294,19 @@ namespace Bujini
             if (pk && back) b.D("pack", m * M2.TRS(-dir.x * .55f, .82f + bob, 0, 2.1f, 2.3f), C("e8743b"));
             Arm(a.face);
             if (tray && !back) b.D("tray", m * M2.TRS(dir.x * .2f, .62f + bob, Mathf.Sin(clock * 14) * 7, 1, 1));
+            if (trol) b.D("trolley", m * M2.TRS(a.face * .72f, .02f, Mathf.Sin(clock * 30) * 2, a.face, 1));
+            if (umb) b.D("umb", m * M2.TRS(a.face * .2f, .98f, Mathf.Sin(clock * 5 + a.seed) * 7, 1, 1), Goods[a.skin % Goods.Length]);
             if (boss && tele) b.D("paper", m * M2.TRS(0, 2.0f, Mathf.Sin(clock * 26) * 8, 1.15f, 1.15f));
 
             float hy = (big ? 1.32f : 1.2f) + bob * 1.3f; var h = m * M2.TRS(dir.x * .05f, hy, me && smug > 0 ? Mathf.Sin(clock * 20) * 5 : phone ? a.face * -7 : Mathf.Sin(phase) * 4 * run, big ? .92f : 1, big ? .92f : 1);
             if (back) { b.D("head", h); if (style == "hairBald") b.D(style, h, hair); else if (bike) b.D("helmet", h, hair); else b.D("back", h, hair); if (style == "hairSpiky") b.D(style, h, hair); }
             else
             {
-                b.D("head", h); string f = fly || stum ? "fPanic" : down ? "fDizzy" : me ? (smug > 0 ? "fSmug" : "fLead") : phone ? "fPhone" : a.Charging || tele ? (owner ? "fPanic" : "fDash") : "fCalm";
+                b.D("head", h); string f = fly || stum ? "fPanic" : down ? "fDizzy" : me ? (smug > 0 ? "fSmug" : "fLead") : phone ? "fPhone" : drunk || kid ? "fSmug" : a.chase ? "fDash" : a.Charging || tele ? (owner ? "fPanic" : "fDash") : "fCalm";
                 b.D(f, h * M2.T(dir.x * .1f, -.03f + Mathf.Clamp(dir.y, -1, .5f) * .05f));
                 if (big || boss) b.D("stache", h * M2.T(dir.x * .1f, -.11f));
                 b.D(style, h, hair); if (!bike && style != "hairBald") b.D("shine", h * M2.TRS(-.14f, .32f, 12, 1, 1), new Color(1, 1, 1, .3f));
+                if (drunk) b.D("headtie", h * M2.TRS(0, 0, 0, a.face, 1));
                 if (student && !fly && !down) b.D("toast", h * M2.TRS(dir.x * .12f, -.24f, Mathf.Sin(clock * 22) * 10, 1.1f, 1.1f));
             }
             if (bike) b.D("bike", Root(a, pos, .65f, 0) * M2.TRS(0, .3f, -dir.y * a.face * -10, a.face, 1), Red);

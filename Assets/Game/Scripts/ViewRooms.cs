@@ -62,7 +62,7 @@ namespace Bujini
         /// <summary>壁や机で曲がる予告線。実際に通る道筋をそのまま見せる。</summary>
         void PathLane(Batch b, Sim s, Actor a)
         {
-            bool tele = a.st == St.Tele, chair = a.kind == Kind.Chair; if (!tele && !(chair && a.st == St.Dash)) return;
+            bool tele = a.st == St.Tele, chair = a.kind == Kind.Chair || a.kind == Kind.Vac; if (!tele && !(chair && a.st == St.Dash)) return;
             float full = chair ? 1.2f : a.enter ? 1.25f : .9f, u = tele ? Mathf.Clamp01(1 - a.t / full) : 1, r = chair ? a.r : .26f; bool locked = tele && a.t <= .24f;
             s.Trace(a.p, a.aim, r, tele ? chair ? 17 : 15 : 6, chair ? tele ? 2 : 1 : 0, path); float w = r * 2 * Mathf.Lerp(.3f, 1, u), run = 0;
             Color c = locked && Mathf.Sin(clock * 60) > 0 ? Color.white : Red;
@@ -111,6 +111,15 @@ namespace Bujini
         void LunchUnder(Batch b, Sim s)
         {
             for (int i = 0; i < 3; i++) b.D("chef", M2.TRS(-3 + i * 3, 5.72f + .04f * Mathf.Abs(Mathf.Sin(clock * 5 + i)), Mathf.Sin(clock * 2 + i * 2) * 4, 1, 1));
+            Puddles(b, s);
+            if (s.puddingT > 0)
+            {
+                float k = Mathf.Clamp01(1 - (s.puddingT - 1.3f) / Sim.PuddingTele), pu = 1 + .06f * Mathf.Sin(clock * 16); var p = s.pudding;
+                b.D("dot", p.x, p.y, 2.9f, 2.1f, A(Red, .16f + .14f * k)); b.D("ring", p.x, p.y, 1.5f * pu, 1.08f * pu, Red); b.D("ring", p.x, p.y, Mathf.Lerp(3.2f, 1.5f, k), Mathf.Lerp(2.3f, 1.08f, k), A(Red, .7f)); b.D("pudding", p.x, p.y - .1f, 1.25f, 1.25f, Color.white, Mathf.Sin(clock * 12) * 5);
+            }
+        }
+        void Puddles(Batch b, Sim s)
+        {
             foreach (var q in s.puddles)
             {
                 float k = Mathf.Clamp01(q.age * 6) * Mathf.Clamp01(q.t * 1.5f), w = q.r * 2 * k, h = w / 1.4f; float x = q.p.x, y = q.p.y;
@@ -120,11 +129,6 @@ namespace Bujini
                 foreach (var o in Blob) b.D("dot", x + o.x * w, y + o.y * h, w * o.z, h * o.z, soup);
                 b.D("dot", x - .22f * w, y + .16f * h, w * .26f, h * .14f, new Color(1, 1, 1, .6f)); b.D("naruto", x + .14f * w, y - .08f * h, k, k * .8f, Color.white, q.p.x * 90);
                 for (int i = 0; i < 3; i++) b.Line(new Vector2(x - .28f * w + i * .1f, y - .2f * h + i * .05f), new Vector2(x - .02f * w + i * .1f, y - .28f * h + i * .05f), .05f, C("fff0b0"));
-            }
-            if (s.puddingT > 0)
-            {
-                float k = Mathf.Clamp01(1 - (s.puddingT - 1.3f) / Sim.PuddingTele), pu = 1 + .06f * Mathf.Sin(clock * 16); var p = s.pudding;
-                b.D("dot", p.x, p.y, 2.9f, 2.1f, A(Red, .16f + .14f * k)); b.D("ring", p.x, p.y, 1.5f * pu, 1.08f * pu, Red); b.D("ring", p.x, p.y, Mathf.Lerp(3.2f, 1.5f, k), Mathf.Lerp(2.3f, 1.08f, k), A(Red, .7f)); b.D("pudding", p.x, p.y - .1f, 1.25f, 1.25f, Color.white, Mathf.Sin(clock * 12) * 5);
             }
         }
         static readonly Vector3[] Blob = { new Vector3(0, 0, .8f), new Vector3(-.3f, .08f, .45f), new Vector3(.28f, -.12f, .5f), new Vector3(.2f, .26f, .34f) };

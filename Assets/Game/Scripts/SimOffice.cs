@@ -11,13 +11,13 @@ namespace Bujini
     {
         public struct Box { public Vector2 c, h; }
         public readonly List<Box> boxes = new List<Box>();   // 机(通れない)
-        const float WallX = 6.35f, WallY = 4.35f;
+        public bool walled; public float wallX = 6.35f, wallY = 4.35f; // 壁に囲まれたステージと、その広さ
         const int ChairBounces = 4;
         float nextBoss; int volley;
 
         void InitOffice()
         {
-            hx = 6.1f; hy = 4.2f; player.p = new Vector2(0, -.2f);
+            hx = 6.1f; hy = 4.2f; walled = true; player.p = new Vector2(0, -.2f);
             foreach (var c in new[] { new Vector2(-3.5f, 1.75f), new Vector2(2.7f, 2.0f), new Vector2(-2.7f, -2.0f), new Vector2(3.5f, -1.75f) })
                 boxes.Add(new Box { c = c, h = new Vector2(1.15f, .42f) });
             for (int i = 0; i < 13; i++) Passenger(Kind.Walker, FreeSpot());
@@ -46,14 +46,14 @@ namespace Bujini
             if (time >= nextSpawn && time < Duration - 2 && chairs < (time < 12 ? 1 : 2)) { SpawnChair(); nextSpawn = time + (finale ? 3.4f : Mathf.Lerp(3.3f, 1.9f, time / 26f)); }
         }
 
-        void Leave(Actor a) { a.leave = true; a.speed = 2.6f; a.hold = 0; a.home = new Vector2(a.p.x > 0 ? 12 : -12, stage == 2 ? 0 : a.p.y); }
+        void Leave(Actor a) { a.leave = true; a.speed = 2.6f; a.hold = 0; a.home = new Vector2(a.p.x > 0 ? 12 : -12, stage == 2 ? 0 : stage == 4 ? Mathf.Round(a.p.y / 3.05f) * 3.05f : stage == 6 ? -1.2f : a.p.y); }
 
         // ---- 暴走椅子 ----
         void SpawnChair()
         {
             Vector2 best = Vector2.zero; float bd = -1;
             foreach (var q in new[] { new Vector2(-5.6f, 3.7f), new Vector2(5.6f, 3.7f), new Vector2(-5.6f, -3.7f), new Vector2(5.6f, -3.7f), new Vector2(0, 3.8f), new Vector2(0, -3.8f), new Vector2(-5.8f, 0), new Vector2(5.8f, 0) })
-            { float d = Mathf.Min((q - player.p).magnitude, 6) + R(0, 3.5f); if (d > bd) { bd = d; best = q; } }
+            { var w = new Vector2(q.x * wallX / 6.35f, q.y * wallY / 4.35f); float d = Mathf.Min((w - player.p).magnitude, 6) + R(0, 3.5f); if (d > bd) { bd = d; best = w; } }
             var a = Add(Kind.Chair, best, .36f, 1.9f); a.st = St.Tele; a.t = 1.2f; a.speed = 7.6f; a.bounce = ChairBounces;
             // 壁で一度跳ね返って届く道筋を優先して探す。なければまっすぐ狙う
             int from = rng.Next(4); a.bank = 0;
@@ -64,7 +64,7 @@ namespace Bujini
 
         Vector2 ChairAim(Actor a, int bank)
         {
-            var t = player.p; float X = WallX - a.r, Y = WallY - a.r; // 壁の向こうに映った主人公を狙えば、跳ね返って届く
+            var t = player.p; float X = wallX - a.r, Y = wallY - a.r; // 壁の向こうに映った主人公を狙えば、跳ね返って届く
             if (bank == 1) t.x = 2 * X - t.x; else if (bank == 2) t.x = -2 * X - t.x; else if (bank == 3) t.y = 2 * Y - t.y; else if (bank == 4) t.y = -2 * Y - t.y;
             return (t - a.p).normalized;
         }
@@ -93,10 +93,10 @@ namespace Bujini
         bool Solid(ref Vector2 p, float r, bool desks, out Vector2 n)
         {
             n = Vector2.zero;
-            if (stage == 2)
+            if (walled)
             {
-                if (p.x > WallX - r) { p.x = WallX - r; n = Vector2.left; } else if (p.x < -WallX + r) { p.x = -WallX + r; n = Vector2.right; }
-                if (p.y > WallY - r) { p.y = WallY - r; n = Vector2.down; } else if (p.y < -WallY + r) { p.y = -WallY + r; n = Vector2.up; }
+                if (p.x > wallX - r) { p.x = wallX - r; n = Vector2.left; } else if (p.x < -wallX + r) { p.x = -wallX + r; n = Vector2.right; }
+                if (p.y > wallY - r) { p.y = wallY - r; n = Vector2.down; } else if (p.y < -wallY + r) { p.y = -wallY + r; n = Vector2.up; }
             }
             if (desks) foreach (var b in boxes)
                 {
@@ -120,7 +120,7 @@ namespace Bujini
 
         void Throw(Actor a)
         {
-            var p = Add(Kind.Paper, a.p + a.aim * .4f, .26f, 1.2f); p.st = St.Dash; p.speed = 8.8f; p.aim = a.aim; p.v = p.aim * p.speed; p.link = a;
+            var p = Add(Kind.Paper, a.p + a.aim * .4f, .26f, 1.2f); p.st = St.Dash; p.speed = 8.8f; p.aim = a.aim; p.v = p.aim * p.speed; p.link = a; p.enter = walled && (Mathf.Abs(p.p.x) > wallX - .3f || Mathf.Abs(p.p.y) > wallY - .3f);
             a.st = St.Walk; a.squash = -.4f; a.cone = 0; if (a.enter) { a.enter = false; Leave(a); a.home = new Vector2(a.p.x * 2, a.p.y * 2); }
             Emit(Ev.Throw, a.p, a);
         }
@@ -142,23 +142,28 @@ namespace Bujini
         void RoomWalk(Actor a, float dt)
         {
             if (a.kind == Kind.Boss) { BossWalk(a, dt); return; }
-            if (a.kind == Kind.Student && !a.leave) Leave(a);
+            if (a.kind == Kind.Kid) { KidWalk(a, dt); return; }
+            if (a.kind != Kind.Walker && !a.leave) Leave(a);
+            if (a.chase && mark > 0 && !a.leave) { Chase(a, dt); return; }
             float sp = a.speed;
             if (a.leave) { } else if (a.line > 0) { a.home = Slot(a); sp = (a.home - a.p).magnitude > .8f ? 3.2f : 1.2f; }
             else { a.think -= dt; if (a.think <= 0) { a.think = R(2.5f, 6f); a.home = FreeSpot(); a.speed = R(1f, 1.6f); } }
-            var d = a.home - a.p; a.v = Vector2.MoveTowards(a.v, d.magnitude < .12f ? Vector2.zero : d.normalized * sp, 10 * dt); a.p += a.v * dt;
+            var d = a.home - a.p; if (a.leave && walled && Mathf.Abs(d.y) > .3f && Mathf.Abs(a.p.x) < wallX - .6f) d = new Vector2(Mathf.Sign(d.x) * .4f, Mathf.Sign(d.y)); // 出口の高さへ先に寄る
+            a.v = Vector2.MoveTowards(a.v, d.magnitude < .12f ? Vector2.zero : d.normalized * sp, 10 * dt); a.p += a.v * dt;
         }
 
         void OfficeWalls(Actor a)
         {
-            if (a.enter) return;
-            if (a.leave && a.st == St.Walk) { if (Mathf.Abs(a.p.x) < 5.9f && Mathf.Abs(a.p.y) < 4) Solid(ref a.p, a.r * .8f, true, out _); if (Mathf.Abs(a.p.x) > 6.9f || Mathf.Abs(a.p.y) > 5f) a.dead = true; return; }
+            if (a.kind == Kind.Trolley) { if (Mathf.Abs(a.p.x) > 9) a.dead = true; return; }
+            if (a.enter) { if (a.kind != Kind.Boss && Mathf.Abs(a.p.x) < wallX - .45f && Mathf.Abs(a.p.y) < wallY - .45f) a.enter = false; else if (a.p.magnitude > 13) a.dead = true; return; }
+            if (a.kind == Kind.Kid && a.wind > 0) return;
+            if (a.leave && a.st == St.Walk) { if (Mathf.Abs(a.p.x) < wallX - .45f && Mathf.Abs(a.p.y) < wallY - .35f) Solid(ref a.p, a.r * .8f, true, out _); if (Mathf.Abs(a.p.x) > wallX + .55f || Mathf.Abs(a.p.y) > wallY + .65f) a.dead = true; return; }
             if (!Solid(ref a.p, a.st == St.Dash ? a.r : a.r * .8f, a.z < .75f, out var n)) return;
             if (a.Charging)
             {
-                if (a.kind == Kind.Chair && a.st == St.Dash && a.bounce-- > 0)
+                if ((a.kind == Kind.Chair || a.kind == Kind.Vac) && a.st == St.Dash && a.bounce-- > 0)
                 {   // 跳ね返るたびに、もう一度すれ違える
-                    a.aim = Reflect(a.aim, n); a.v = a.aim * a.speed; a.scored = false; a.minGap = 99; a.squash = .5f; Emit(Ev.Bounce, a.p, a); return;
+                    a.aim = Reflect(a.aim, n); a.v = a.aim * a.speed; a.scored = false; a.minGap = 99; a.squash = .5f; if (a.kind == Kind.Vac) { a.scored = time < a.t; a.owned = false; a.hits = 0; a.chain = null; a.squash = .2f; return; } Emit(Ev.Bounce, a.p, a); return;
                 }
                 if (a.kind != Kind.Paper) Emit(Ev.Wall, a.p, a);
                 Launch(a, Reflect(a.v, n) * a.v.magnitude * .4f, 4.5f);

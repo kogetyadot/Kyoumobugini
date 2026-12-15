@@ -14,17 +14,17 @@ namespace Bujini
         readonly AudioSource[] music = new AudioSource[3]; readonly float[] vol = new float[3];
         readonly System.Random rng = new System.Random(7);
         public bool muted;
-        public float pitch = 1, duck; readonly AudioClip[,] tunes = new AudioClip[4, 3]; readonly AudioSource amb; int tune = -1;
+        public float pitch = 1, duck; readonly AudioClip[,] tunes = new AudioClip[7, 3]; readonly AudioSource amb; int tune = -1;
 
         public Sfx(GameObject host)
         {
             for (int i = 0; i < pool.Length; i++) { pool[i] = host.AddComponent<AudioSource>(); pool[i].playOnAwake = false; }
             Effects();
-            for (int i = 0; i < 3; i++) { music[i] = host.AddComponent<AudioSource>(); music[i].loop = true; music[i].volume = 0; for (int t = 0; t < 4; t++) tunes[t, i] = Music(i, t); }
+            for (int i = 0; i < 3; i++) { music[i] = host.AddComponent<AudioSource>(); music[i].loop = true; music[i].volume = 0; }
             amb = host.AddComponent<AudioSource>(); amb.loop = true; amb.volume = 0; amb.clip = clips["rail"];
             SetMuted(PlayerPrefs.GetInt("mute", 0) == 1);
         }
-        public void StartMusic(int t) { if (!amb.isPlaying) amb.Play(); if (tune == t) return; tune = t; for (int i = 0; i < 3; i++) { music[i].Stop(); music[i].clip = tunes[t, i]; } foreach (var m in music) m.Play(); }
+        public void StartMusic(int t) { if (!amb.isPlaying) amb.Play(); if (tune == t) return; tune = t; for (int i = 0; i < 3; i++) { if (tunes[t, i] == null) tunes[t, i] = Music(i, t); music[i].Stop(); music[i].clip = tunes[t, i]; } foreach (var m in music) m.Play(); }
         /// <summary>電車の走行音。速いほど大きく高い。</summary>
         public void Rail(float v, float dt) { amb.volume = Mathf.MoveTowards(amb.volume, v * .4f, dt); amb.pitch = .7f + .35f * v; }
         public void SetMuted(bool m) { muted = m; AudioListener.volume = m ? 0 : 1; PlayerPrefs.SetInt("mute", m ? 1 : 0); PlayerPrefs.Save(); }
@@ -112,6 +112,8 @@ namespace Bujini
             Make("fan", 1.1f, t => { float s = 0; float[] f = { 523, 659, 784, 1047 }; for (int k = 0; k < 4; k++) { float q = t - k * .09f; if (q > 0) { float ph = f[k] * q; s += (2 * (ph - Mathf.Floor(ph)) - 1) * .3f * Env(q, .01f, k == 3 ? .3f : .1f) + Sin(ph) * .6f * Env(q, .01f, .25f); } } return s; }, .5f);
             lp = 0; Make("roll", .8f, t => { lp += (N() - lp) * .25f; return lp * (.5f + .5f * Mathf.Abs(Sin(17 * t))) * Mathf.Clamp01(t * 8) * Mathf.Clamp01((.8f - t) * 4); }, .5f); // 椅子のキャスター
             lp = 0; Make("splash", .5f, t => { lp += (N() - lp) * (.1f + .5f * Mathf.Exp(-t * 9)); float s = lp * Env(t, .004f, .11f) * 1.4f; foreach (float k in new[] { .1f, .19f, .27f }) { float q = t - k; if (q > 0) s += Sin((500 + 1400 * q) * q) * Env(q, .002f, .03f) * .4f; } return s; }, .75f);
+            lp = 0; Make("gust", 1.9f, t => { float k = Mathf.Sin(Mathf.Clamp01(t / 1.9f) * Mathf.PI); lp += (N() - lp) * (.025f + .11f * k * (1 + .4f * Sin(1.7f * t))); return lp * k; }, .95f);
+            p1 = 0; Make("meow", .5f, t => { p1 += (620 + 330 * Mathf.Sin(Mathf.Clamp01(t / .5f) * 2.6f)) / SR; float s = p1 - Mathf.Floor(p1) - .5f; return (s * .6f + Sin(p1 * 2) * .5f) * Mathf.Clamp01(t * 25) * Mathf.Clamp01((.5f - t) * 8); }, .45f);
             Make("tick", .08f, t => Sin(1250 * t) * Env(t, .001f, .014f), .5f);
             p1 = 0; Make("stamp", .35f, t => { p1 += (70 + 120 * Mathf.Exp(-t * 40)) / SR; return Sin(p1) * Env(t, .001f, .07f) + N() * .4f * Env(t, .001f, .015f); }, .95f);
         }
@@ -161,6 +163,26 @@ namespace Bujini
                 mel = new[] {
                     77,0,0,81,0,77,72,0,  74,0,77,0,74,72,69,0,  70,0,74,0,79,0,77,74,  76,0,72,0,70,0,67,0,
                     77,0,81,0,84,0,81,77,  78,0,74,0,81,78,74,0,  79,77,74,70,72,0,76,0,  77,0,72,0,77,0,0,0 };
+            }
+            if (tune == 4)
+            {   // スーパー: 店内放送のように明るく、落ち着きがない
+                ch = new[] { new[] { 48, 52, 55 }, new[] { 41, 45, 48 }, new[] { 48, 52, 55 }, new[] { 43, 47, 53 }, new[] { 48, 52, 55 }, new[] { 41, 45, 48 }, new[] { 43, 47, 53 }, new[] { 48, 52, 55 } };
+                mel = new[] {
+                    72,76,79,76,84,0,79,0,  77,0,81,77,72,0,0,77,  76,0,79,76,72,0,76,0,  74,0,71,74,79,0,0,0,
+                    72,76,79,76,84,0,88,0,  86,84,81,0,77,81,84,0,  83,0,79,0,77,74,71,0,  72,0,79,0,84,0,0,0 };
+            }
+            if (tune == 5)
+            {   // 帰宅: 風に煽られる短調
+                ch = new[] { new[] { 40, 43, 47 }, new[] { 48, 52, 55 }, new[] { 45, 48, 52 }, new[] { 47, 51, 57 }, new[] { 40, 43, 47 }, new[] { 43, 47, 50 }, new[] { 47, 51, 57 }, new[] { 40, 43, 47 } };
+                mel = new[] {
+                    76,0,79,83,0,79,76,0,  79,0,76,72,0,76,79,0,  81,0,84,81,0,76,72,0,  75,0,78,0,83,0,81,78,
+                    76,79,83,88,0,83,79,0,  86,0,83,79,0,74,79,0,  78,81,83,0,75,0,78,0,  76,0,71,0,76,0,0,0 };
+            }
+            if (tune == 6)
+            {   // 自宅: 朝の通勤の曲が、少しくつろいで帰ってくる
+                mel = new[] {
+                    76,0,79,0,76,72,0,67,  69,0,73,76,0,79,76,0,  81,0,77,0,74,0,77,0,  79,77,74,71,0,74,67,0,
+                    84,0,79,0,76,79,0,84,  85,0,81,79,0,76,73,0,  74,78,81,0,84,81,78,0,  79,0,76,0,72,0,0,0 };
             }
             for (int b = 0; b < bars; b++)
             {

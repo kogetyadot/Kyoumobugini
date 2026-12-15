@@ -102,7 +102,7 @@ namespace Bujini
         void Arm(Actor a, Vector2 dir, float cone, float speed, float t)
         {
             a.st = St.Tele; a.t = t; a.baseDir = a.aim = dir; a.cone = cone; a.speed = speed; a.age = 1; a.rot = 0;
-            a.scored = a.owned = false; a.minGap = 99; a.chain = null; a.prey = null; a.hits = 0; a.hold = 0; a.hasGoal = false;
+            a.scored = a.owned = false; a.minGap = 99; a.chain = null; a.prey = null; a.hits = 0; a.hold = 0; a.hasGoal = a.lunge = false; a.amp = 0;
         }
 
         void Alight()
@@ -132,12 +132,12 @@ namespace Bujini
         void StepPack(Actor a, float dt)
         {
             a.swing = Mathf.Max(0, a.swing - dt); if (a.st != St.Walk) { a.wind = 0; return; }
-            if (a.wind > 0) { a.wind -= dt; if (a.wind <= 0) Swing(a); return; }
+            if (a.wind > 0) { a.wind -= dt; if (a.wind <= 0) Swing(a, SwingR); return; }
             a.think -= dt; if (a.think > 0 || warn > 0 || (a.p - player.p).magnitude > 4.2f) return;
             a.wind = WindTime; a.think = R(4f, 6f); Emit(Ev.WindUp, a.p, a);
         }
 
-        void Swing(Actor a)
+        void Swing(Actor a, float SwingR)
         {
             a.swing = .4f; a.owned = false; a.chain = null; var d = player.p - a.p; float gap = d.magnitude - SwingR - player.r; bool up = player.st != St.Fly && player.st != St.Down;
             if (up && gap < 0 && invuln <= 0) Hurt(a, d.normalized * 8f);

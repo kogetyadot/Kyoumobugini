@@ -17,9 +17,9 @@ namespace Bujini
                 float margin = mode == 2 ? 1.6f : .42f;
                 foreach (var a in s.actors)
                 {
-                    if (a.wind > 0 && (a.wind < .45f || mode == 2)) { float g = (a.p - (p + d * Sim.PlayerSpeed * Mathf.Min(a.wind, .3f))).magnitude - Sim.SwingR - s.player.r; float want = mode == 2 ? 1.4f : .3f; if (g < want) cost += (want - g) * 6; continue; }
+                    if (a.wind > 0 && (a.wind < .45f || mode == 2)) { float R = a.blast > 0 ? a.blast : Sim.SwingR; float g = ((a.blast > 0 ? a.goal : a.p) - (p + d * Sim.PlayerSpeed * Mathf.Min(a.wind, .3f))).magnitude - R - s.player.r; float want = mode == 2 ? 1.4f : .3f; if (g < want) cost += (want - g) * 6; continue; }
                     if (!a.Charging && a.st != St.Tele || a.scored || a.kind == Kind.Owner && a.st == St.Tele) continue;
-                    if (a.st == St.Tele && (mode == 3 || a.t > .3f)) continue;
+                    if (a.st == St.Tele && (mode == 3 && !a.lunge || a.t > .3f)) continue;
                     var v = a.st == St.Tele ? a.aim * a.speed : a.v;
                     float min = 9;
                     for (float t = 0; t < .75f; t += .05f)

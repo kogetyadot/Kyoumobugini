@@ -114,7 +114,7 @@ namespace Bujini
     public class Glyphs
     {
         public struct G { public Spr s; public float adv; }
-        const int Size = 3072, Cell = 144; const float Em = 99;
+        const int Size = 3072, Cell = 128; const float Em = 88;
         public readonly Texture2D tex;
         readonly Dictionary<char, G> map = new Dictionary<char, G>();
         readonly byte[] buf = new byte[Cell * Cell * 4 * 9], full = new byte[Size * Size * 2]; public int Count => next;

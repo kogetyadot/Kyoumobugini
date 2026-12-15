@@ -10,7 +10,7 @@ public static class Builder
     [MenuItem("今日も無事に/プロジェクト設定を適用")]
     public static void Setup()
     {
-        PlayerSettings.productName = "今日も無事に。"; PlayerSettings.companyName = "KyoumoBujini"; PlayerSettings.bundleVersion = "0.1.0";
+        PlayerSettings.productName = "今日も無事に。"; PlayerSettings.companyName = "KyoumoBujini"; PlayerSettings.bundleVersion = "1.0.0";
         PlayerSettings.colorSpace = ColorSpace.Gamma; // 絵の色をそのまま出す
         PlayerSettings.runInBackground = true;
         PlayerSettings.WebGL.template = "PROJECT:Bujini";

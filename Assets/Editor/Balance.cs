@@ -8,10 +8,11 @@ public static class Balance
     /// <summary>ビルドせずに計測だけ行う(-executeMethod Balance.Report)。</summary>
     public static void Report() => Debug.Log("Balance:\n" + Run());
 
+    public const int Count = 7;
     public static string Run()
     {
         var sb = new StringBuilder(); string[] nm = { "idle", "random", "safe", "graze" };
-        for (int st = 0; st < 4; st++) for (int m = 0; m < 4; m++)
+        for (int st = 0; st < Count; st++) for (int m = 0; m < 4; m++)
             {
                 float sc = 0, h = 0, near = 0, ch = 0, vic = 0, np = 0, cp = 0, mc = 0; int maxA = 0, N = 40; float lo = 1e9f, hi = 0;
                 for (int g = 0; g < N; g++)

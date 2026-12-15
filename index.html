@@ -24,8 +24,8 @@ const fail=m=>{L.style.display='grid';L.style.opacity=1;L.className='err';docume
 window.bujiniReady=()=>{L.style.opacity=0;setTimeout(()=>{if(!L.className)L.style.display='none'},400);cv.focus()};
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('touchmove',e=>e.preventDefault(),{passive:false});
-const s=document.createElement('script');s.src='Build/Web.loader.js?v=0b6a14af';s.onerror=()=>fail('loader');
-s.onload=()=>createUnityInstance(cv,{dataUrl:'Build/Web.data.unityweb?v=0b6a14af',frameworkUrl:'Build/Web.framework.js.unityweb?v=0b6a14af',codeUrl:'Build/Web.wasm.unityweb?v=0b6a14af',streamingAssetsUrl:'StreamingAssets',companyName:'KyoumoBujini',productName:'今日も無事に。',productVersion:'0.1.0',
+const s=document.createElement('script');s.src='Build/Web.loader.js?v=943e45be';s.onerror=()=>fail('loader');
+s.onload=()=>createUnityInstance(cv,{dataUrl:'Build/Web.data.unityweb?v=943e45be',frameworkUrl:'Build/Web.framework.js.unityweb?v=943e45be',codeUrl:'Build/Web.wasm.unityweb?v=943e45be',streamingAssetsUrl:'StreamingAssets',companyName:'KyoumoBujini',productName:'今日も無事に。',productVersion:'1.0.0',
   devicePixelRatio:Math.min(window.devicePixelRatio||1,2)},p=>[...Z.children].forEach((e,i)=>e.className=i<p*9?'on':'')).then(u=>window.unity=u).catch(fail);
 document.body.appendChild(s);
 </script>

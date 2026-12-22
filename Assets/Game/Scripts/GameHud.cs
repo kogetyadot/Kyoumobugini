@@ -31,7 +31,7 @@ namespace Bujini
 
             if (banner > 0 && mode == Mode.Play)
             {
-                float life = banner, inn = Mathf.Clamp01((1.9f - life) * 9), al = Mathf.Clamp01(life * 5), by = FieldY() + (Wide ? 6.15f : -7.0f) / zoom, s1 = .82f, s2 = .5f;
+                float life = banner, inn = Mathf.Clamp01((1.9f - life) * 9), al = Mathf.Clamp01(life * 5), by = Mathf.Max(FieldY() + (Wide ? 6.15f : -7.0f) / zoom, -half.y + .9f), s1 = .82f, s2 = .5f;
                 float fit = Mathf.Min(1, (half.x * 2 - .9f) / (b.Width(bannerText) * s1 + b.Width(bannerSub) * s2 + 1.15f)); s1 *= fit; s2 *= fit; float w1 = b.Width(bannerText) * s1, w2 = b.Width(bannerSub) * s2, w = w1 + w2 + 1.15f, l = -w / 2 + .4f, g = Mathf.Lerp(1.25f, 1, inn);
                 b.Round(X(0), Y(by), (w + .2f) * k * g, 1.25f * k * g * al, .6f, A(bannerCol, al)); b.Round(X(0), Y(by), w * k * g, 1.05f * k * g * al, .5f, A(Ink, al));
                 T(b, bannerText, l, by, s1, A(bannerCol, al), 0, 0, A(Ink, al)); T(b, bannerSub, l + w1 + .35f, by - .04f, s2, A(Color.white, al), 0, 0, A(Ink, al));

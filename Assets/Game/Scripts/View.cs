@@ -99,12 +99,12 @@ namespace Bujini
         public void World(Batch b, Sim s, Vector2 half, Vector2 cam)
         {
             halfX = half.x;
-            rainy = s.stage == 5; if (s.stage == 1) TrainUnder(b, s); else if (s.stage == 3) LunchUnder(b, s); else if (s.stage == 5) StormUnder(b, s); else if (s.stage == 6) { Puddles(b, s); HomeUnder(b, s); }
+            rainy = s.stage == Stage.Storm; if (s.stage == Stage.Train) TrainUnder(b, s); else if (s.stage == Stage.Lunch) LunchUnder(b, s); else if (s.stage == Stage.Storm) StormUnder(b, s); else if (s.stage == Stage.Home) { Puddles(b, s); HomeUnder(b, s); }
             foreach (var q in parts) if (q.ground) DrawPart(b, q);
             // 突進の予告線
             foreach (var a in s.actors)
             {
-                if (s.stage == 2 || a.kind == Kind.Chair || a.kind == Kind.Vac) PathLane(b, s, a);
+                if (s.stage == Stage.Office || a.kind == Kind.Chair || a.kind == Kind.Vac) PathLane(b, s, a);
                 else if (a.st != St.Tele || a.kind == Kind.Owner) continue;
                 else if (a.amp > 0) SnakeLane(b, a);
                 else if (a.lunge) { a.goal = a.p + a.aim * 3.2f; GoalLane(b, a); }
@@ -133,7 +133,7 @@ namespace Bujini
                 if (a.Charging && a.v.sqrMagnitude > 20) Speed(b, a);
                 b.white = a.flash * .7f; DrawActor(b, a, s); b.white = 0;
             }
-            if (s.stage == 1) TrainOver(b, s);
+            if (s.stage == Stage.Train) TrainOver(b, s);
             foreach (var q in parts) if (!q.ground) DrawPart(b, q);
             // 人波の予告: 画面の外から来る列を、画面端の矢印で知らせる(矢印のない所が通り道)
             float ax = Mathf.Min(half.x - .45f, 6.6f);
@@ -144,7 +144,7 @@ namespace Bujini
                 var q = hz ? new Vector2(-a.aim.x * lim, a.p.y + .3f) : new Vector2(a.p.x, -a.aim.y * lim); q += a.aim * Mathf.PingPong(clock * 2.4f, .35f);
                 float ang = Mathf.Atan2(a.aim.y, a.aim.x) * Mathf.Rad2Deg; b.D("chev", q.x, q.y, 1.5f, 1.3f, Ink, ang); b.D("chev", q.x, q.y, 1.15f, .95f, Red, ang);
             }
-            if (s.stage == 5) StormOver(b, s, half, cam);
+            if (s.stage == Stage.Storm) StormOver(b, s, half, cam);
             foreach (var q in bubbles) if (q.age >= 0) DrawBubble(b, q, half, cam);
             Hero(b, s);
             foreach (var q in pops)
@@ -215,7 +215,7 @@ namespace Bujini
                 case Kind.Cart: Prop(b, a, a.hits > 0 ? "crate" : "cart", .4f); return;
                 case Kind.BikeBody: Prop(b, a, "bike", .2f, .3f); return;
                 case Kind.Case: Prop(b, a, "case", .4f); return;
-                case Kind.Orange: if (s.stage == 1 || s.stage == 4) { b.D("can", a.p.x, a.p.y + a.z + .13f, 1, 1, Color.white, 90 + a.rot - a.p.x * 200); return; } b.D("orange", a.p.x, a.p.y + a.z + .15f, 1, 1, Color.white, a.rot - a.p.x * 200); return;
+                case Kind.Orange: if (s.stage == Stage.Train || s.stage == Stage.Market) { b.D("can", a.p.x, a.p.y + a.z + .13f, 1, 1, Color.white, 90 + a.rot - a.p.x * 200); return; } b.D("orange", a.p.x, a.p.y + a.z + .15f, 1, 1, Color.white, a.rot - a.p.x * 200); return;
                 case Kind.Desk: Furniture(b, a, s.stage); return;
                 case Kind.Tower: Prop(b, a, "tower", .6f); return;
                 case Kind.TrolleyBody: Prop(b, a, "trolley", .4f); return;

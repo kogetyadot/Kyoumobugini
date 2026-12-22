@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Bujini
 {
@@ -54,7 +54,7 @@ namespace Bujini
         void Drunk(float edge)
         {
             float s = rng.Next(2) * 2 - 1; var a = Add(Kind.Drunk, new Vector2(s * edge, Mathf.Clamp(player.p.y + R(-2, 2), -hy + .4f, hy - .4f)), .33f, 1.4f);
-            a.st = St.Tele; a.t = 1.05f; a.speed = 5.4f; a.home = a.p; a.amp = stage == 5 ? 1.15f : .6f; a.freq = 1.15f; a.aim = (player.p - a.p).normalized; Emit(Ev.Warn, a.p, a);
+            a.st = St.Tele; a.t = 1.05f; a.speed = 5.4f; a.home = a.p; a.amp = stage == Stage.Storm ? 1.15f : .6f; a.freq = 1.15f; a.aim = (player.p - a.p).normalized; Emit(Ev.Warn, a.p, a);
         }
 
         void Blow()

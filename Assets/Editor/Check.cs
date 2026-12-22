@@ -12,11 +12,11 @@ public static class Check
     public static string Run()
     {
         var bad = new SortedDictionary<string, int>(); int games = 0, peak = 0; var sb = new StringBuilder();
-        void Bad(string k, Sim s) { k = $"stage{s.stage} {k}"; bad.TryGetValue(k, out int n); bad[k] = n + 1; if (n == 0) sb.AppendLine($"NG {k} (t={s.time:0.0})"); }
+        void Bad(string k, Sim s) { k = $"stage{(int)s.stage} {k}"; bad.TryGetValue(k, out int n); bad[k] = n + 1; if (n == 0) sb.AppendLine($"NG {k} (t={s.time:0.0})"); }
         float[] dts = { 1 / 144f, 1 / 60f, 1 / 30f, 1 / 90f };
         for (int st = 0; st < Balance.Count; st++) for (int g = 0; g < 48; g++)
             {
-                Random.InitState(g * 7 + st); var s = new Sim(1000 + g, st); Vector2 mem = Vector2.right, inp = Vector2.zero; float dt = dts[g % 4], down = 0, next = 0; var stuck = new Dictionary<Actor, float>(); int lastScore = 0; games++;
+                Random.InitState(g * 7 + st); var s = new Sim(1000 + g, (Stage)st); Vector2 mem = Vector2.right, inp = Vector2.zero; float dt = dts[g % 4], down = 0, next = 0; var stuck = new Dictionary<Actor, float>(); int lastScore = 0; games++;
                 try
                 {
                     int guard = 0;

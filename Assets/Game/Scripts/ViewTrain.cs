@@ -64,7 +64,7 @@ namespace Bujini
             }
             // 駅のホーム: 速度が落ちるほど近づく
             float near = s.doors || s.doorOpen > 0 ? 0 : s.time < 15 ? Mathf.Max(0, (14.4f - s.time) * 16f * Mathf.Max(.12f, s.trainV)) : -(s.trainX - platX) ; if (s.doors) platX = s.trainX;
-            bool show = s.stage == 1 && s.time > 10.5f && s.time < 24 && (s.time < 15 || platX > 0);
+            bool show = s.stage == Stage.Train && s.time > 10.5f && s.time < 24 && (s.time < 15 || platX > 0);
             if (show && Mathf.Abs(near) < 45)
             {
                 float y = s.doorSide * 8.1f; b.Rect(near, y, 44, 5f, Ink); b.Rect(near, y, 43.8f, 4.8f, C("e9dcc6")); b.Rect(near, s.doorSide * 6.5f, 43.8f, .42f, Yellow);

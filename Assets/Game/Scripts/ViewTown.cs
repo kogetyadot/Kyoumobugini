@@ -152,7 +152,7 @@ namespace Bujini
             }
         }
 
-        void Furniture(Batch b, Actor a, int stage) { if (stage == 2) Desk(b, a); else if (stage == 4) Shelf(b, a); else if (a.seed == 0) Kotatsu(b, a); else Sofa(b, a); }
+        void Furniture(Batch b, Actor a, Stage stage) { if (stage == Stage.Office) Desk(b, a); else if (stage == Stage.Market) Shelf(b, a); else if (a.seed == 0) Kotatsu(b, a); else Sofa(b, a); }
         void SignBoard(Batch b, Actor a)
         {
             var m = M2.T(a.p.x, a.p.y + .55f + a.z) * M2.TRS(0, 0, a.st == St.Idle ? 78 : a.rot + Mathf.Sin(clock * 16 + a.seed) * 13, 1, 1); b.D("sign", m); if (b.sil == null) b.Text(a.seed % 2 == 0 ? "営業中" : "大売出し", m.x, m.y, .25f, Ink, Clear0, .5f, a.st == St.Idle ? 78 : a.rot + Mathf.Sin(clock * 16 + a.seed) * 13);

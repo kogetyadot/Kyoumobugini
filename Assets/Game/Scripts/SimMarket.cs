@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Bujini
 {
@@ -80,23 +80,6 @@ namespace Bujini
             }
             else if (L < 1.1f) goal = a.p; // 密着はせず、飛びつく間合いを取る
             var v = goal - a.p; a.v = Vector2.MoveTowards(a.v, v.magnitude < .1f ? Vector2.zero : v.normalized * (4.1f + a.seed % 7 * .12f), 22 * dt); a.p += a.v * dt;
-        }
-
-        // ---- 部屋もののステージで共通の後片付け ----
-        /// <summary>人数を min〜max に保ち、転がった物を片付ける。</summary>
-        void Tidy(int min, int max, float dt)
-        {
-            int people = 0; Actor spare = null;
-            foreach (var a in actors)
-            {
-                if (a.kind == Kind.Walker && !a.leave) { people++; if (a.st == St.Walk && !a.chase) spare = a; }
-                if (a.st == St.Idle && a.age > (a.kind == Kind.Orange ? 5 : 8) && (a.kind == Kind.ChairBody || a.kind == Kind.TrolleyBody || a.kind == Kind.BikeBody || a.kind == Kind.Umbrella || a.kind == Kind.Sign || stage == 4 && a.kind == Kind.Orange)) { a.dead = true; Emit(Ev.Poof, a.p, a); }
-            }
-            if (people > max && spare != null) Leave(spare);
-            if (people < min && rng.NextDouble() < dt * 1.5f)
-            {
-                var a = Passenger(Kind.Walker, new Vector2((rng.Next(2) * 2 - 1) * (wallX + .7f), AisleY[rng.Next(3)] * .8f)); a.enter = true; a.home = FreeSpot(); a.speed = 1.6f; a.think = 5;
-            }
         }
     }
 }

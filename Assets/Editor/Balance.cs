@@ -17,7 +17,7 @@ public static class Balance
                 float sc = 0, h = 0, near = 0, ch = 0, vic = 0, np = 0, cp = 0, mc = 0; int maxA = 0, N = 40; float lo = 1e9f, hi = 0;
                 for (int g = 0; g < N; g++)
                 {
-                    Random.InitState(g); var s = new Sim(g, st); Vector2 mem = Vector2.right, inp = Vector2.zero; int f = 0;
+                    Random.InitState(g); var s = new Sim(g, (Stage)st); Vector2 mem = Vector2.right, inp = Vector2.zero; int f = 0;
                     while (!s.over) { if (f++ % 5 == 0) inp = Bot.Think(s, m, ref mem); s.Step(1 / 60f, inp); s.events.Clear(); maxA = Mathf.Max(maxA, s.actors.Count); }
                     sc += s.score; h += s.hits; near += s.nearMisses; ch += s.maxChain; vic += s.victims; np += s.nearPts; cp += s.chainPts; mc += s.maxCombo; lo = Mathf.Min(lo, s.score); hi = Mathf.Max(hi, s.score);
                 }

@@ -1,4 +1,4 @@
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace Bujini
 {
@@ -11,8 +11,6 @@ namespace Bujini
         public const float SwingR = 1.6f, WarnTime = 1.0f, WindTime = .95f;
         public static readonly float[] DoorX = { -4f, 0f, 4f };
 
-        public readonly int stage;
-        public float hx = HX, hy = HY;              // このステージで動ける範囲
         public float trainV = 1, trainX, doorOpen, warn;
         public int doorSide = 1; public bool doors;
         public Vector2 lurchDir, sway;              // sway: 見た目の傾き
@@ -34,20 +32,6 @@ namespace Bujini
             for (int i = 0; i < 3; i++) Add(Kind.Case, FreeSpot(), .34f, 1.5f);
             for (int i = 0; i < 3; i++) Add(Kind.Orange, FreeSpot(), .13f, .06f);
         }
-
-        Vector2 FreeSpot()
-        {
-            Vector2 best = Vector2.zero; float bd = -1;
-            for (int k = 0; k < 8; k++)
-            {
-                var p = new Vector2(R(-hx + .4f, hx - .4f), R(-hy + .2f, hy - .2f)); float d = (p - player.p).magnitude * .7f;
-                if (Blocked(p, .4f)) continue;
-                foreach (var a in actors) if (a != player) d = Mathf.Min(d, (a.p - p).magnitude);
-                if (d > bd) { bd = d; best = p; }
-            }
-            return best;
-        }
-        Actor Passenger(Kind k, Vector2 p) { var a = Add(k, p, .3f, 1f); a.st = St.Walk; a.speed = 1.2f; a.think = R(1, 5); a.face = rng.Next(2) * 2 - 1; return a; }
 
         void TrainDirector(float dt)
         {
@@ -137,16 +121,16 @@ namespace Bujini
             a.wind = WindTime; a.think = R(4f, 6f); Emit(Ev.WindUp, a.p, a);
         }
 
-        void Swing(Actor a, float SwingR)
+        void Swing(Actor a, float reach)
         {
-            a.swing = .4f; a.owned = false; a.chain = null; var d = player.p - a.p; float gap = d.magnitude - SwingR - player.r; bool up = player.st != St.Fly && player.st != St.Down;
+            a.swing = .4f; a.owned = false; a.chain = null; var d = player.p - a.p; float gap = d.magnitude - reach - player.r; bool up = player.st != St.Fly && player.st != St.Down;
             if (up && gap < 0 && invuln <= 0) Hurt(a, d.normalized * 8f);
             else if (up && gap >= 0 && gap < NearGap && invuln <= .9f) Award(a, gap);
             Emit(Ev.Swing, a.p, a); var c = a.chain = NewChain(a);
             for (int i = 0, n = actors.Count; i < n; i++)
             {
                 var o = actors[i]; if (o == a || o == player || o.kind == Kind.Orange || o.st == St.Fly || o.st == St.Down || o.enter) continue;
-                var q = o.p - a.p; if (q.magnitude > SwingR + o.r * .5f) continue;
+                var q = o.p - a.p; if (q.magnitude > reach + o.r * .5f) continue;
                 o.chain = c; Launch(o, q.normalized * R(6f, 8.5f), 5f); Emit(Ev.Impact, (a.p + o.p) * .5f, o, c.n + 1, 0, 0, c); Victim(c, o);
             }
             a.owned = false;

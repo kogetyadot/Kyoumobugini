@@ -28,13 +28,23 @@
 - ビルド後に `sh Tools/publish.sh "版の説明"` で公開版を更新
 
 ## 構成 (Assets/Game/Scripts)
-- `Sim.cs` ルール本体。先頭に調整用の値。描画・音に依存しない
-- `SimTrain.cs` / `ViewTrain.cs` 満員電車のルールと絵 / `Stages.cs` ステージ名・評価基準・記録・日記
-- `SimOffice.cs` 職場(跳ね返りの計算 `Trace` を予告線と共用) / `SimLunch.cs` 昼休み / `ViewRooms.cs` 両方の絵
-- `SimMarket.cs` スーパー / `SimStorm.cs` 帰宅(軌道の計算 `Snake` を予告線と共用) / `SimHome.cs` 自宅 / `ViewTown.cs` 3つの絵
+ルール
+- `Sim.cs` 調整用の値、1ステップの進行、人の基本の動き。描画・音・入力に依存しない
+- `SimHit.cs` ぶつかり合い、連鎖、ニアミスと得点
+- `SimRoom.cs` 屋内で共通のもの(壁と家具、跳ね返りの道筋 `Trace`、歩き方、人の出入り)
+- `SimCommute` / `SimTrain` / `SimOffice` / `SimLunch` / `SimMarket` / `SimStorm` / `SimHome` 各ステージ固有のルール
+- `Stages.cs` ステージの名前・言葉・評価基準・画面の横幅・記録・日記
+
+見た目と進行
+- `Game.cs` 進行・入力・カメラ / `GameEvents.cs` 出来事を音と演出に変える / `GameHud.cs` タイトル・プレイ中の表示・結果・まとめ
+- `View.cs` 街・人・演出 / `ViewTrain.cs` `ViewRooms.cs` `ViewTown.cs` ステージごとの絵
+
+検査
 - `Assets/Editor/Check.cs` 全ステージを色々な処理速度で336回まわし、範囲外・家具へのめり込み・動かなくなった人・例外などを数える(`-executeMethod Check.Report`)
+
+ステージの順番は `Sim.cs` の `Stage` と `StageInfo.All` で揃えています。
+
 - `Bot.cs` / `Assets/Editor/Balance.cs` 自動プレイと得点バランスの計測(ビルド時にログへ出力)
-- `View.cs` 街・人・演出 / `Game.cs` 進行・入力・HUD・結果
 - `Atlas.cs` 絵をコードで生成 / `Draw.cs` 描画と文字 / `Sfx.cs` 効果音・声・BGMを合成
 
 - 文字の元絵は通常504字分まで(超えると「?」になる)。タイトルの文字だけ3倍の大きさで別に作る

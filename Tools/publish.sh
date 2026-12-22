@@ -9,7 +9,6 @@ cp -r "$root/Build/Web/." .; rm -f unity-build.provenance.json; touch .nojekyll
 v=$(cat Build/* | sha1sum | cut -c1-8)
 sed -i -E "s#(Build/Web\.[A-Za-z.]+)'#\1?v=$v'#g" index.html
 test "$(grep -oE "\?v=$v" index.html | wc -l)" = 4
-git add -A; git commit -q -m "${1:-Web版を更新}
+git add -A; git commit -q -m "${1:-Web版を更新}"
 
-Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>"
 git push -q origin gh-pages; echo "公開: $v"; cd "$root"; rm -rf "$dir"
